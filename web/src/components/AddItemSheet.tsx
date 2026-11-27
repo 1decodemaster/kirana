@@ -251,9 +251,13 @@ export function AddItemSheet({
   const canSubmit = nameInput.trim().length > 0 && !pending && !working;
 
   return (
-    <Drawer.Root open={open} onOpenChange={(next) => { if (!next) onClose(); }}>
+    <Drawer.Root
+      open={open}
+      onOpenChange={(next) => { if (!next) onClose(); }}
+      repositionInputs={false}
+    >
       <Drawer.Portal>
-        <Drawer.Overlay className="fixed inset-0 z-50 bg-black/40" />
+        <Drawer.Overlay className="fixed inset-0 z-50 touch-none bg-black/40" />
         <Drawer.Content className="fixed inset-x-0 bottom-0 z-50 mx-auto flex max-h-[90vh] [max-height:90dvh] w-full max-w-md flex-col rounded-t-card bg-surface p-4 outline-none">
           <div className="flex items-center justify-between">
             <Drawer.Title className="text-store font-semibold">Add to {store.name}</Drawer.Title>

@@ -327,3 +327,56 @@ Open items:  R-014 (import grocery-scope categories); BACKLOG (alias
              matters, CI actions Node-20 deprecation warning).
 Next:        P6 — Intelligence per §13, only after the device checklist
              and only as five independent increments.
+
+## 2026-11-26 — lane B — post-1.0 device bugfix (no task card)
+
+Built:      Add-item pane no longer repositions when the iOS keyboard
+            opens. `repositionInputs={false}` on the vaul Drawer.Root
+            (web/src/components/AddItemSheet.tsx) + `touch-none` on the
+            Drawer.Overlay. Report: iPhone 18 Pro, Chrome iOS — the Item
+            name field vanished off the top of the screen when the
+            keyboard opened, and ~an inch of downward drag dismissed the
+            sheet. Android/Pixel unaffected (owner-confirmed).
+Root cause: vaul 1.1.2 defaults `repositionInputs=true`; on iPhone UAs
+            (vaul's isIOS() is navigator.platform-based → true on Chrome
+            iOS too) it (a) runs the preventScrollMobileSafari focus hack
+            — translateY(-2000px) on the focused input so Safari computes
+            scroll-into-view for an element far above the page — which is
+            what landed the Item field off-screen; (b) rewrites the
+            drawer's inline height/bottom on visualViewport resize, so
+            CLOSE_THRESHOLD=0.25 lands at ~1 inch of the shrunken pane →
+            the dismiss-on-drag report. isSafari() is UA-based (false on
+            Chrome iOS), so usePositionFixed never locked the body there —
+            preventScrollMobileSafari was that browser's ONLY scroll
+            guard, which is why the fix also needs `touch-none` on the
+            overlay (restores background-scroll protection on iOS Chrome;
+            no-op elsewhere; iOS Safari keeps its body lock).
+Tests:      pnpm verify green: 333 unit/integration (shared 45, web 66,
+            server 222) + typecheck + lint. pnpm e2e green: 142/142 (was
+            140) incl. new regression spec "keyboard opening never
+            repositions the add pane" ×2 viewports — fakes a 300px
+            visualViewport shrink while the autofocused name field holds
+            focus and asserts the pane's inline height/bottom stay empty;
+            verified as a true canary (fails with repositionInputs
+            enabled).
+Decisions:  (1) User chose "fix cause only" — the pane's p-4 padding is
+            kept: it predates the bug and does not affect vaul's math
+            (all positioning derives from the pane's border box). (2) The
+            Item field sits at the top of the pane, so it never needed
+            vaul's keyboard repositioning; inputs near a pane bottom are
+            the case it exists for — none here (name input is topmost;
+            Enter submits via enterKeyHint="done" while the Add button is
+            keyboard-covered).
+Deviations: None from the PRD — bugfix to the §8.4 flow. NOT yet verified
+            on the real device: desktop e2e cannot emulate the iOS
+            keyboard; owner confirmation pending (see Next).
+Learned:    Never remove `repositionInputs={false}` from AddItemSheet —
+            it is load-bearing on iOS. vaul's two iOS code paths differ in
+            detection: isIOS() = platform (all iOS browsers), isSafari()
+            = UA (Safari only) — any vaul change must be checked on BOTH
+            iOS Safari and iOS Chrome. Also: this host's default node is
+            v18 (verify fails in rolldown: no styleText); use
+            ~/.nvm/versions/node/v22.23.2/bin on PATH.
+Next:       Owner: re-check the add pane on iPhone 18 Pro Chrome iOS +
+            iOS Safari, then record both lines in the device checklist.
+            Then P6 per §13.

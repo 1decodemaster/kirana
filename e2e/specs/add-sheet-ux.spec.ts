@@ -139,6 +139,63 @@ test('add sheet text is legible in dark mode', async ({ page, request }) => {
   expect(colors.sheetBg).toBe('rgb(17, 24, 39)');
 });
 
+test('keyboard opening never repositions the add pane (iOS Chrome regression)', async ({
+  page,
+  request,
+}) => {
+  await createProbeStores(request, 'E', 1);
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Add item' }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('button', { name: /UX Probe E 1/ }).click();
+  const addSheet = page.getByRole('dialog');
+  const nameInput = addSheet.getByLabel('Item name');
+  await expect(nameInput).toBeVisible();
+  // autoFocus is what opens the iOS keyboard the moment the sheet appears.
+  await expect(nameInput).toBeFocused();
+
+  // Simulate the iOS keyboard: the visual viewport shrinks by 300px while
+  // the name field holds focus. vaul's repositionInputs used to react by
+  // rewriting the pane's inline height/bottom — shoving the Item field off
+  // the top of the screen and shrinking the drag-to-dismiss distance to
+  // roughly an inch (25% of the shrunken pane).
+  await page.evaluate(() => {
+    const real = window.visualViewport;
+    if (real === null) throw new Error('visualViewport missing');
+    const innerHeight = window.innerHeight;
+    Object.defineProperty(window, 'visualViewport', {
+      configurable: true,
+      get: () => ({
+        height: innerHeight - 300,
+        width: real.width,
+        offsetLeft: 0,
+        offsetTop: 0,
+        pageLeft: 0,
+        pageTop: 0,
+        scale: 1,
+        addEventListener: real.addEventListener.bind(real),
+        removeEventListener: real.removeEventListener.bind(real),
+        dispatchEvent: real.dispatchEvent.bind(real),
+      }),
+    });
+  });
+  await page.evaluate(() => {
+    const viewport = window.visualViewport;
+    if (viewport === null) throw new Error('visualViewport missing');
+    viewport.dispatchEvent(new Event('resize'));
+  });
+
+  // The pane must be untouched: no inline height/bottom rewrite, and the
+  // name field stays exactly where it was.
+  const tampered = await addSheet.evaluate((el) => ({
+    height: el.style.height,
+    bottom: el.style.bottom,
+  }));
+  expect(tampered.height).toBe('');
+  expect(tampered.bottom).toBe('');
+  await expect(nameInput).toBeVisible();
+});
+
 test('the + button slides away at the bottom of Home', async ({ page, request }) => {
   // One archived store guarantees the Archived section exists below.
   await createProbeStores(request, 'D', 1);
