@@ -380,3 +380,45 @@ Learned:    Never remove `repositionInputs={false}` from AddItemSheet —
 Next:       Owner: re-check the add pane on iPhone 18 Pro Chrome iOS +
             iOS Safari, then record both lines in the device checklist.
             Then P6 per §13.
+
+## 2026-11-26 — lane C — LXC docker build fix (pnpm deploy EPERM)
+
+Built:      Deploy to the owner's LXC blocked twice. (1) ENOSPC during
+            pnpm install — LXC rootfs too small; owner cleared docker
+            build cache. (2) pnpm deploy died in 'copy project files'
+            with 'Operation not permitted (os error 1)'.
+Root cause: pnpm#14722 (12.3.4): in user-namespace containers
+            (unprivileged LXC / idmapped mounts) the kernel rejects
+            FICLONE with EPERM by design; pnpm 12's importer falls back
+            only on ENOTSUP/EXDEV, so EPERM is fatal. Dev hosts see
+            EOPNOTSUPP → graceful fallback → 'works locally'. Verified
+            locally via strace: deploy's project-file import tries
+            FICLONE then copy_file_range; also verified
+            --config.package-import-method=copy does NOT affect that
+            path (matches upstream). Fixed upstream in 12.4.x by
+            pnpm#14771 (EPERM downgrades the tier).
+Fix:        packageManager pin bumped 12.3.4 → 12.23.0 (the version the
+            LXC's own pnpm advertised as current). Lockfile diff is
+            pnpm's self-managed packageManagerDependencies entries only.
+Tests:      pnpm verify green (437 unit/integration, same as P5
+            baseline); docker build + container healthz smoke green on
+            the dev host. NOT reproducible on dev (EPERM is
+            userns-specific) — the LXC rebuild is the proof; owner to
+            run it.
+Decisions:  Bump the pin rather than work around in the Dockerfile: no
+            12.3.4-only workaround exists (issue confirms --legacy and
+            package-import-method both fail). Root package.json is
+            contract territory — this is a toolchain pin bump with the
+            justification recorded here and in the commit, per §4.
+Deviations: None.
+Learned:    'Works on my machine' for docker builds can mean 'my
+            filesystem answers EOPNOTSUPP where the LXC's answers
+            EPERM'. When a build tool fails at an arbitrary file with
+            os error 1 inside an LXC, suspect clone/hardlink fallback
+            gaps. pnpm self-manages its version in pnpm-lock.yaml
+            (packageManagerDependencies) — a packageManager bump also
+            rewrites the lockfile; frozen-lockfile installs fail unless
+            both move together.
+Next:       Owner: on the LXC — git pull && docker compose up --build -d
+            && curl -s localhost:8080/healthz; then the device re-check
+            from the previous entry.

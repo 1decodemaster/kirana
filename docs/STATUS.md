@@ -1,7 +1,7 @@
 # STATUS
-Updated: 2026-11-26 — v1.0.0 shipped (P5 complete); post-1.0 device fix
-applied (add pane / iOS keyboard). Next: P6 (§13) after the owner's device
-checklist re-run.
+Updated: 2026-11-26 — v1.0.0 shipped (P5 complete); post-1.0 device fix +
+LXC build fix pushed (0b95fff, 8b1f1f5). Next: owner deploys on the LXC,
+device re-check, then P6 (§13).
 
 ## Released
 - v1.0.0 @ 03fc830 on main; annotated tags `phase-5-complete` + `v1.0.0`
@@ -10,12 +10,14 @@ checklist re-run.
   NFRs), G5.2 drill RTO 1.57s, G5.3 zero TODOs, G5.4 CI green ×2
   consecutively, G5.5 operator README, G5.6 tag.
 
-## Latest change (uncommitted)
+## Latest changes (pushed, deploy pending)
 - Add-item pane: `repositionInputs={false}` (vaul) + `touch-none` on the
-  overlay. Fixes user-reported iOS Chrome (iPhone 18 Pro) bug: keyboard
-  open shoved the Item field off the top of the screen and ~1 inch of
-  drag dismissed the sheet. Root cause + rationale: PHASE-5.md entry
-  dated 2026-11-26. NOT yet confirmed on the real device.
+  overlay — fixes iOS Chrome keyboard bug (Item field off-screen, 1-inch
+  drag dismisses). Root cause: PHASE-5.md entry 2026-11-26, lane B.
+- pnpm pin 12.3.4 → 12.23.0 — fixes `pnpm deploy` EPERM inside the
+  unprivileged LXC (pnpm#14722/#14771). Root cause: PHASE-5.md lane C.
+- Both verified locally (437 unit/integration + 142 e2e; docker build +
+  healthz smoke). LXC rebuild pending owner.
 
 ## This release
 - Perf: board p95 11.8ms real HTTP; worst endpoint 30.7ms; 202KB gzip
@@ -27,15 +29,15 @@ checklist re-run.
   data/kirana.db.pre-drill until the owner deletes it.
 
 ## In progress
-- Awaiting owner device re-check of the add-pane fix (see Latest change).
+- Awaiting owner: LXC rebuild + device re-check (see Latest changes).
 
 ## Blocked
 - none.
 
 ## Owner items (only human steps left)
+- On the LXC: `git pull && docker compose up --build -d`, healthz check.
 - Re-check the add pane on iPhone 18 Pro Chrome iOS + iOS Safari after
-  rebuilding (pnpm build / container rebuild), then record both lines in
-  docs/progress/PHASE-5.md.
+  the deploy; record both lines in docs/progress/PHASE-5.md.
 - Delete data/kirana.db.pre-drill when satisfied.
 
 ## Next
