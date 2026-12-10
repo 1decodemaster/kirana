@@ -66,7 +66,7 @@ Three existing constraints shape the design:
    unchanged, single `update` event as today.
 
 4. **Cross-store move — simple path** (no active row for `(target store,
-   item)`, or source `status ≠ 'active'`):
+   item)`, or the row lands as bought/cleared — decision 6):
    - row updates: `store_id` = target; `category_id` = the request's
      `categoryId` when present — an explicit `null` clears the category,
      matching intra-store PATCH semantics (`listItems.ts` keeps on
@@ -79,15 +79,18 @@ Three existing constraints shape the design:
      from cache; new store `op='update'` for the same id — consumers
      refetch that store (it is in `changedStoreIdsSince`, so
      `/board?since=` self-heals).
-   - `bought`/`cleared` rows never merge (ADR-0007) — they land in the
-     target store as-is and may coexist with an active row for the same
-     item (the invariant governs active rows only).
+   - rows **landing** `bought`/`cleared` never merge (ADR-0007) — they land
+     in the target store as-is and may coexist with an active row for the
+     same item (the invariant governs active rows only). A bought/cleared
+     source that lands **active** (reopened by the patch) follows decision
+     5's merge rules — see Amendments (F1).
 
-5. **Cross-store move — merge path** (source `status='active'` **and** an
-   active row exists for `(target store, item)`): the move is an ADR-0007
-   add-merge with **incoming = the source row's (qty, unit, note,
-   categoryId)**, request-explicit fields overriding what the source
-   carries:
+5. **Cross-store move — merge path** (landing status `'active'` — the source
+   is active, **or a bought/cleared source this patch reopens** (F1
+   amendment) — **and** an active row exists for `(target store, item)`):
+   the move is an ADR-0007 add-merge with **incoming = the source row's
+   (qty, unit, note, categoryId)**, request-explicit fields overriding what
+   the source carries:
    - units equal (null counts as its own value, null == null) → target
      `qty` = Σ(source, target), null→0; both null stays null;
    - units differ → replace target qty+unit with the source's **only when**
@@ -108,11 +111,16 @@ Three existing constraints shape the design:
      the path `id` in this case; documented in the operation's openapi
      summary and `documentedErrors` (FORBIDDEN added).
 
-6. **`status` in the same patch:** when `patch.status ∈ {bought, cleared}`
-   the move **never merges** (the incoming row is not an active-quantity
-   add) — it lands as-is (simple path), then the status transition applies
-   via the existing `resolveCheckFields` (INV-2 unchanged). `status='active'`
-   or absent → the merge rules above.
+6. **`status` in the same patch — the landing status governs** (F1
+   amendment reconciled decisions 5–6, which disagreed on source- vs
+   landing-status): when the row **lands** as `bought`/`cleared`
+   (`patch.status ∈ {bought, cleared}`) the move **never merges** — it
+   lands as-is (simple path), then the status transition applies via the
+   existing `resolveCheckFields` (INV-2 unchanged). When the row **lands**
+   `active` (`patch.status='active'` reopening a bought/cleared source, or
+   no `status` in the patch) the merge rules of decision 5 apply — the
+   ADR-0007 invariant is about the landing state, so a reopened source
+   folds into the target's active row instead of minting a second one.
 
 7. **`item_store_stats` is not bumped by a move.** A move is a list
    operation, not an add (§6.5 write-back / INV-8 untouched); the affinity
@@ -161,3 +169,23 @@ Three existing constraints shape the design:
   and gets its own ADR (§8.5 deviation) — out of scope here.
 - No migration (0005 stays reserved for the alias soft-delete backlog), no
   schema-hash change, no new dependency, no new error code.
+
+## Amendments
+
+- **2026-12-09 — lane-A gate F1 (REQUEST_CHANGES on 134c099):** merge
+  eligibility keys on the **landing** status (`patch.status ?? row.status`),
+  not the source's. Decisions 5–6 previously disagreed on this; the old
+  letter of decision 5 let a bought/cleared source reopened onto an occupied
+  target land **active** beside the target's active row — two active rows
+  per `(store, item)`, violating ADR-0007. A reopened source now folds into
+  the survivor; a row landing bought/cleared never merges. The pre-existing
+  **intra-store** sibling (plain `PATCH {status:'active'}` on a bought row
+  duplicating an active row — frozen by decision 3's "behavior unchanged")
+  is filed in BACKLOG for its own decision; it is not introduced by, or in
+  scope of, this ADR.
+- **2026-12-09 — lane-A gate Q1 (pinned, behavior stands):** explicit-null
+  `qtyValue`/`unitCode` on the **merge** path follow `mergeAddIntoRow`
+  semantics, which diverge from intra-store clear semantics: a null qty
+  sums as 0 under equal units (the row's qty stands); a units-differ
+  replacement can null both qty and unit. `categoryId`/`note` nulls were
+  already pinned (clears / keeps, decisions 4–5).
