@@ -66,8 +66,11 @@ Three existing constraints shape the design:
 
 4. **Cross-store move — simple path** (no active row for `(target store,
    item)`, or source `status ≠ 'active'`):
-   - row updates: `store_id` = target; `category_id` = request
-     `categoryId` ?? the row's own (household-scoped, carried over);
+   - row updates: `store_id` = target; `category_id` = the request's
+     `categoryId` when present — an explicit `null` clears the category,
+     matching intra-store PATCH semantics (`listItems.ts` keeps on
+     `undefined`, clears on `null`) — and the row's own carries over when
+     the field is absent (household-scoped, valid in any store);
      `sort_order` = request `sortOrder` ?? `MAX(sort_order)+1` within the
      **target store** (same scope as the add path, catalog.ts `maxOrder`).
    - two `change_log` rows (store-scoped deltas): old store `op='delete'`
@@ -90,8 +93,10 @@ Three existing constraints shape the design:
      the source qty is non-null (same ambiguity rule as ADR-0007);
    - `note`: the source's note replaces the target's (as an explicit add
      carrying a note would); a request `note` overrides both;
-   - `categoryId`: request `categoryId` ?? the source's replaces the
-     target's (same "explicitly provided" rule);
+   - `categoryId`: the request's `categoryId` when present (explicit `null`
+     = clear, per decision 4's pinning), else the source row's category
+     replaces the target's (the move carries it — the same "explicitly
+     provided" rule as an add carrying a categoryId);
    - keep on target: `id`, `status`, `sort_order` (unless request
      explicit), `created_at`, `added_by`;
    - the source row is hard-deleted. Target update + source delete + both
@@ -113,11 +118,13 @@ Three existing constraints shape the design:
    signal keeps meaning "shopped here", owned by the add flow.
 
 8. **Idempotency / offline:** PATCH carries no `clientId`, so a move is
-   not replay-idempotent — a retried merge answers 404 for the source id.
-   No new mechanism is needed: the existing offline replay policy drops
-   400/404/409/410 on replay ("server value wins",
-   `web/src/lib/offline.ts`) — a retried move is dropped exactly when its
-   end state already holds (the row is no longer at the source). Lane B:
+   not replay-idempotent — but the existing offline replay policy (drops
+   400/404/409/410 on replay, "server value wins", `web/src/lib/offline.ts`)
+   yields the correct end state for both retry shapes: a retried **merge**
+   answers 404 for the source id (the row was folded away — desired end
+   state already holds) and is dropped; a retried **simple** move finds the
+   row in the target store, so `storeId == current` → decision 3's
+   intra-store path → 200 with no store change (harmless no-op). Lane B:
    do **not** add clientId dedupe for moves; note `applyListItemPatch`
    (`web/src/api/cache.ts`) cannot yet express cross-store moves or
    sort-order changes — a lane B work item.
@@ -134,6 +141,13 @@ Three existing constraints shape the design:
 
 ## Consequences
 
+- **DECISION NEEDED (owner — raised in the contract PR):** the merge path's
+  hard delete of the source row — does §8.1's explicit confirm/undo apply
+  (merges are not un-sum reversible: a units-differ replacement can drop the
+  target's qty info), or does ADR-0007's silent-merge precedent govern (adds
+  merge silently today)? Default if unanswered (§21 discipline: note and move
+  on): silent merge, matching the add path. Lane B must not design the
+  gesture's confirm/undo affordance until the owner answers.
 - Contract v1.5; openapi regenerated; this `contract:` PR (ADR + schema +
   tests) merges **before** dependent work (AGENTS §4.1; §10 merge order:
   contracts → backend → frontend → docs/E2E).

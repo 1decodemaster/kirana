@@ -50,8 +50,8 @@ owner-requested fixes batch, then P6 (§13).
   device re-check. Nothing in P0–P5 calls an LLM; FEATURE_LLM stays off.
 
 ## Contract state
-shared/contracts.ts @ v1.4 (ADR-0005). openapi.json current.
-Schema hash pinned at 0003.
+shared/contracts.ts @ v1.5 in flight (ADR-0008 contract PR — v1.4/ADR-0005
+until merge). openapi.json current. Schema hash pinned at 0003.
 
 ## Migration lock
 0004 applied (ADR-0007). Next free: 0005 — reserved for alias soft-delete
