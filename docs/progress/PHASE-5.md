@@ -448,12 +448,18 @@ Built:      Read-only `reviewer` subagent (.opencode/agents/reviewer.md,
             probe-demonstrated strength; residual risk (e.g. a textconv
             driver in the trusted repo's own git config) is named in
             reviewer.md.
-Tests:      pnpm verify green (437 unit/integration — the repo baseline; the
-            scaffold is docs/config, which verify does not exercise).
-            Launch smoke test: "reviewer agent OK" (config hot-reload +
-            pinned endpoint answering). Round-1 review: REQUEST_CHANGES
-            (2 MUST-FIX, 1 SHOULD-FIX, 2 NIT), empirical probes; round-2
-            re-delegation with deny re-probes pending — protocol allows one.
+Tests:      pnpm verify green ×3 (437 unit/integration each — the repo
+            baseline; the scaffold is docs/config, which verify does not
+            exercise). Launch smoke test: "reviewer agent OK" (config
+            hot-reload + pinned endpoint answering). Round-1 review:
+            REQUEST_CHANGES (2 MUST-FIX, 1 SHOULD-FIX, 2 NIT) via probes run
+            from inside the scaffold's own config. Round-2 re-delegation (the
+            one allowed): APPROVE — probe ledger P1–P11 all as claimed
+            (redirects/--no-index/--output/--ext-diff/--untracked denied;
+            git grep + plain git show work; report write works; `git -c`
+            injection closed by construction; .env history claim verified).
+            Round-2 F4 (directory-node listings) fixed by default: node-level
+            read denies, probe-verified 6/6 (denies + both positive controls).
 Decisions:  Reviewer model pinned to the same local GLM endpoint Recall uses
             (deeper than the worker; local-only per §8). grep→git-grep
             trade-off: deny the grep tool wholesale because its permission
@@ -472,10 +478,14 @@ Learned:    Permissions enforce only what they name: unnamed actions stay
             default-allow, and the shell scanner extracts subcommands while
             redirect targets escape allowlist matching. The grep tool's
             permission resource is the requested regex, not the search path.
-            Doc-reading alone did not catch these — the reviewer's empirical
-            probes did. A "config, not prompt discipline" claim needs
-            probe-level evidence before it is written down.
-Next:       Process the round-2 verdict (reports land in .review/); owner
-            reviews + merges the `chore/reviewer-gate` PR; then open the
-            first task card of the post-1.0 batch (BACKLOG top section —
-            drag item-move needs the `contract:` PR first).
+            The same class recurred at the read layer (round-2 F4): an `X/**`
+            deny matches depth ≥ 1, never the bare node `X` — every directory
+            deny needs a sibling node deny, and every deny needs its own
+            empirical probe. Doc-reading alone did not catch these; the
+            reviewer's probes did. A "config, not prompt discipline" claim
+            needs probe-level evidence before it is written down.
+Next:       Owner: review + merge the `chore/reviewer-gate` PR; then open
+            the first task card of the post-1.0 batch (BACKLOG top section —
+            drag item-move needs the `contract:` PR first). The next
+            checkpoint's review range starts at 90b5fbe — the resolution
+            commit rides in it.
