@@ -1,5 +1,10 @@
 import type Database from 'better-sqlite3';
-import { newUuidV7, type PatchListItemRequest } from '@kirana/shared';
+import {
+  mergeAddIntoRow,
+  newUuidV7,
+  type AddListItemRequest,
+  type PatchListItemRequest,
+} from '@kirana/shared';
 import { httpError } from '../plugins/errors.js';
 import type { ActorContext } from './actor.js';
 import { appendChange } from './changeLog.js';
@@ -72,6 +77,46 @@ export function patchListItem(
     throw httpError(400, 'VALIDATION_FAILED', 'Unknown categoryId');
   }
 
+  // ADR-0008: cross-store move. Only when storeId differs from the row's
+  // current store — storeId == current (or absent) falls through to the
+  // intra-store path below, deliberately exempt from the target-store
+  // checks, so a retried simple move into a since-done store converges
+  // with a 200 instead of a 403 the offline replay policy (drops only
+  // 400/404/409/410) would never discard.
+  if (patch.storeId !== undefined && patch.storeId !== row.store_id) {
+    const targetStoreId = patch.storeId;
+    const target = db
+      .prepare(
+        `SELECT status FROM stores
+         WHERE id = ? AND household_id = ? AND deleted_at IS NULL`,
+      )
+      .get(targetStoreId, actor.householdId) as { status: string } | undefined;
+    if (target === undefined) {
+      throw httpError(404, 'NOT_FOUND', `Store ${targetStoreId} not found`);
+    }
+    if (target.status !== 'active') {
+      throw httpError(403, 'FORBIDDEN', 'Store is done/archived — reopen it first');
+    }
+    // Decision 6: only an active source merges; a patch landing as
+    // bought/cleared never does (the row is not an active-quantity add).
+    const mergeEligible =
+      row.status === 'active' && (patch.status === undefined || patch.status === 'active');
+    if (mergeEligible) {
+      const survivor = db
+        .prepare(
+          `SELECT id, qty_value, unit_code, category_id, note, sort_order
+           FROM list_items
+           WHERE store_id = ? AND item_id = ? AND status = 'active'
+           ORDER BY sort_order, created_at, id LIMIT 1`,
+        )
+        .get(targetStoreId, row.item_id) as SurvivorRow | undefined;
+      if (survivor !== undefined) {
+        return mergeListItemMove(db, actor, row, patch, survivor, targetStoreId, now);
+      }
+    }
+    return simpleListItemMove(db, actor, row, patch, targetStoreId, now);
+  }
+
   const check = resolveCheckFields(db, row, patch, actor, now);
 
   db.prepare(
@@ -97,6 +142,139 @@ export function patchListItem(
     now,
   );
   return { listItem: toListItemDto(fetchRow(db, actor.householdId, id)) };
+}
+
+interface SurvivorRow {
+  readonly id: string;
+  readonly qty_value: number | null;
+  readonly unit_code: string | null;
+  readonly category_id: string | null;
+  readonly note: string | null;
+  readonly sort_order: number;
+}
+
+/** ADR-0008 decision 4: the row lands as-is — the target store has no
+ * active row for this item, or the source (or this patch's landing status)
+ * is bought/cleared and never merges. One transaction: the row move plus
+ * the old store's `delete` and the new store's `update`, so both stores'
+ * deltas converge (§7.5 consumer rule; changedStoreIdsSince includes both).
+ * Sort defaults to the target store's end — same scope as the add path
+ * (catalog.ts maxOrder). */
+function simpleListItemMove(
+  db: Database.Database,
+  actor: ActorContext,
+  row: ListRowWithHousehold,
+  patch: PatchListItemRequest,
+  targetStoreId: string,
+  now: number,
+) {
+  const check = resolveCheckFields(db, row, patch, actor, now);
+  let sortOrder = patch.sortOrder !== undefined ? patch.sortOrder : row.sort_order;
+  if (patch.sortOrder === undefined) {
+    const m = db
+      .prepare('SELECT COALESCE(MAX(sort_order), -1) AS m FROM list_items WHERE store_id = ?')
+      .get(targetStoreId) as { m: number };
+    sortOrder = m.m + 1;
+  }
+  db.transaction(() => {
+    db.prepare(
+      `UPDATE list_items SET store_id = ?, qty_value = ?, unit_code = ?, category_id = ?, note = ?,
+              status = ?, checked_at = ?, checked_by = ?, sort_order = ?, updated_at = ?
+       WHERE id = ?`,
+    ).run(
+      targetStoreId,
+      patch.qtyValue === undefined ? row.qty_value : patch.qtyValue,
+      patch.unitCode === undefined ? row.unit_code : patch.unitCode,
+      // Q2 pin (ADR-0008): present — explicit null included — replaces;
+      // absent carries the row's own category across (household-scoped,
+      // valid in any store).
+      patch.categoryId === undefined ? row.category_id : patch.categoryId,
+      patch.note === undefined ? row.note : patch.note,
+      check.status,
+      check.checkedAt,
+      check.checkedBy,
+      sortOrder,
+      now,
+      row.id,
+    );
+    appendChange(
+      db,
+      { entity: 'list_item', entityId: row.id, op: 'delete', storeId: row.store_id, actorId: actor.memberId },
+      now,
+    );
+    appendChange(
+      db,
+      { entity: 'list_item', entityId: row.id, op: 'update', storeId: targetStoreId, actorId: actor.memberId },
+      now,
+    );
+  })();
+  return { listItem: toListItemDto(fetchRow(db, actor.householdId, row.id)) };
+}
+
+/** ADR-0008 decision 5: the move lands on an existing ACTIVE row for the
+ * same item in the target store → ADR-0007's add-merge, delegated to the
+ * shared `mergeAddIntoRow` (the single source of the rule — the move path
+ * must not reimplement it). Incoming = the source row's qty/unit/note/
+ * category with request-explicit fields overriding what the source
+ * carries; a source-null qty maps to "not carried" so both-null-stays-null
+ * holds, while a source-null unit passes through (null counts as its own
+ * value, ADR-0007). The source row is hard-deleted; survivor update +
+ * delete + both change_log rows run in one transaction. The response
+ * carries the surviving row — its id may differ from the path id (ADR-0007
+ * merge precedent). Q1 (owner 2026-12-09): silent, no confirm/undo.
+ * item_store_stats untouched (decision 7: a move is not an add). */
+function mergeListItemMove(
+  db: Database.Database,
+  actor: ActorContext,
+  row: ListRowWithHousehold,
+  patch: PatchListItemRequest,
+  survivor: SurvivorRow,
+  targetStoreId: string,
+  now: number,
+) {
+  const merged = mergeAddIntoRow(
+    {
+      qtyValue: survivor.qty_value,
+      unitCode: survivor.unit_code,
+      categoryId: survivor.category_id,
+      note: survivor.note,
+    },
+    // mergeAddIntoRow reads only qty/unit/note/category. The request type
+    // also demands clientId (never read here — the source row's own uuid
+    // stands in; moves are atomic, not queue-replayed) and types
+    // unitCode/categoryId add-path-narrow (enum / non-null); DB-sourced
+    // values passed the same boundaries on write, and the runtime
+    // undefined/null distinctions this function keys on are preserved
+    // above. The cast is confined to this construction.
+    {
+      clientId: row.id,
+      itemId: row.item_id,
+      qtyValue: patch.qtyValue !== undefined ? patch.qtyValue : (row.qty_value ?? undefined),
+      unitCode: patch.unitCode !== undefined ? patch.unitCode : row.unit_code,
+      note: patch.note !== undefined ? patch.note : row.note,
+      categoryId: patch.categoryId !== undefined ? patch.categoryId : row.category_id,
+    } as AddListItemRequest,
+  );
+  const sortOrder = patch.sortOrder !== undefined ? patch.sortOrder : survivor.sort_order;
+
+  db.transaction(() => {
+    db.prepare(
+      `UPDATE list_items SET qty_value = ?, unit_code = ?, category_id = ?, note = ?, sort_order = ?, updated_at = ?
+       WHERE id = ?`,
+    ).run(merged.qtyValue, merged.unitCode, merged.categoryId, merged.note, sortOrder, now, survivor.id);
+    db.prepare(`DELETE FROM list_items WHERE id = ?`).run(row.id);
+    appendChange(
+      db,
+      { entity: 'list_item', entityId: row.id, op: 'delete', storeId: row.store_id, actorId: actor.memberId },
+      now,
+    );
+    appendChange(
+      db,
+      { entity: 'list_item', entityId: survivor.id, op: 'update', storeId: targetStoreId, actorId: actor.memberId },
+      now,
+    );
+  })();
+  return { listItem: toListItemDto(fetchRow(db, actor.householdId, survivor.id)) };
 }
 
 /** Hard delete of the list row (§7.2 #14). The catalog item is untouched.
