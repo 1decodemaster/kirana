@@ -29,6 +29,21 @@ for v1 (PRD §1.5). Do not implement ahead — write it here instead (AGENTS.md 
 
 ## Older / noticed-while-working
 
+- [post-1.0] Board drag-move lands rows at the END of the target category
+  group, not at an exact insertion point: `listItemDto` carries no
+  `sortOrder`, so the client cannot compute the §6.8 float midpoint between
+  neighbours. Cross-store drops omit `sortOrder` (the server's end-of-store
+  default, ADR-0008 decision 4); intra-store category moves send a
+  best-effort `items.length + 1` (worst case: elsewhere in the SAME
+  category). Exact drop positioning needs `sortOrder` on the dto — a
+  contract v1.6 addition (`contract:` PR + ADR), worth it only if the
+  family asks for between-rows drops.
+- [post-1.0] Keyboard grab-and-arrows for board moves is not built: the row
+  body is the §8.8 checkbox, which owns Space/Enter, so a grab gesture
+  cannot hang off the row itself. The "Move to…" menu is the shipped
+  keyboard-equivalent path (BACKLOG top: "move must be operable without
+  drag"). In-place keyboard reordering would need a separate grab key or
+  handle — decide with the owner if the menu path proves insufficient.
 - [post-1.0] Pre-existing intra-store reopen duplicate: `PATCH
   {status:'active'}` on a bought row in a store that already has an active
   row for the same item mints a second active row (patchListItem never

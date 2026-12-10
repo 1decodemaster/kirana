@@ -1161,6 +1161,12 @@ Server returns `matchedVia: 'name' | 'alias' | 'fuzzy'` and `inStore: boolean` s
 | Reorder moved | "Position {n} of {total}." |
 | Reorder dropped | "{name} dropped." |
 | Reorder cancelled | "Reorder cancelled." |
+| Move item action | "Move to…" |
+| Move sheet title | "Move {name}" |
+| Move sheet store action | "Move to {store}" |
+| Move grabbed | "{name} grabbed." |
+| Move dropped | "{name} moved to {target}." |
+| Move cancelled | "Move cancelled." |
 | Data import hint | "Choose a CSV or an export file to preview." |
 | Data import reading | "Reading file…" |
 | Data import summary | "{n} new · {d} duplicates · {c} conflicts · {i} invalid" |
