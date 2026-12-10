@@ -11,7 +11,7 @@
  * No telemetry, no third-party requests (AGENTS §8.3): the worker only
  * ever touches this origin.
  */
-const CACHE = 'kirana-shell-v1';
+const CACHE = 'kirana-shell-v2';
 
 self.addEventListener('install', (event) => {
   event.waitUntil(

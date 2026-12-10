@@ -3,6 +3,21 @@
 All notable changes to Kirana are documented here. The format follows
 Keep a Changelog; versions are tagged in git.
 
+## Unreleased
+
+### Added
+
+- Move items across categories and stores by long-press drag on Home
+  (ADR-0008): category-section and store-card drop targets, edge
+  auto-scroll, "Move to…" menu as the keyboard-equivalent path; silent
+  merge when the target store already has the item (owner Q1).
+- Brand splash: a static brand overlay covers the pre-JS paint on every
+  full load and clears itself once the bundle mounts (owner request,
+  2026-12-10).
+- PWA icons, favicon and apple-touch-icon regenerated from the brand
+  artwork (the shop stall, replacing the monogram); manifest background
+  color matches the brand dark.
+
 ## 1.0.0 — 2026-11-17
 
 First stable release: a self-hosted shopping board for one household —

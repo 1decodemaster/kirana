@@ -722,3 +722,41 @@ Next:       Owner: PR + merge of `feat/board-move-ui` (67e24c0 + 60c82a7
             .review/resolved/). Then batch item 2: Shop Mode
             de-restriction — §8.5 deviation ADR first (peek-ahead +
             not-purchasable escape; BACKLOG top).
+
+## 2026-12-10 — lane B — branding: brand splash + regenerated icons (owner request)
+Built:      Static brand splash in index.html (brand-dark #0b101c sampled
+            from the artwork's corner, wordmark image) covers the pre-JS
+            paint on every full load; main.tsx fades + removes it ~0.8s
+            after the bundle runs; an inline 4s fallback removes it if the
+            bundle never runs; pointer-events: none — a decorative curtain
+            must never intercept input. Icons (favicon 32/192, manifest
+            any + maskable 192/512, apple-touch) regenerated from the
+            TEXT-FREE brand artwork via a one-off headless-canvas script
+            (no image tooling on the host, no new dependency — the e2e
+            playwright dep drove a canvas); manifest background_color =
+            brand dark; SW cache v1 -> v2 so installed clients
+            re-precache the new shell + brand assets. CHANGELOG gained an
+            Unreleased section (drag UI + branding).
+Tests:      pnpm verify green (488 unit); full e2e green incl. branding
+            spec 2 x 2 viewports (splash shows-on-load/clears; favicon
+            links). The splash FIRST broke the G15.4 scroll-restoration
+            spec — bisected (stash/variant runs) to the blocking overlay;
+            fixed with pointer-events: none, mechanism documented in the
+            CSS comment.
+Decisions:  Owner waived the reviewer gate for this card ("skip review as
+            the change would be minimal", 2026-12-10) — tests are the
+            gate. Favicon/apple-touch = text-free stall artwork; the
+            wordmark image stays splash-only (landing brand moment).
+Deviations: None.
+Learned:    A fixed full-viewport overlay that intercepts pointer events
+            is an input hazard: an automated click stalls in the
+            actionability loop and its scrollIntoViewIfNeeded retries move
+            the page (observed oscillation 0 -> 212 -> 524), destroying
+            scroll position (G15.4). Decorative overlays: pointer-events
+            none. Also: the host has no ImageMagick/PIL; headless canvas
+            via the e2e playwright dependency regenerates an icon set
+            without a new dependency (dev-time script, PNGs committed).
+Next:       Owner: UAT the splash on :8080 (refresh), then the LXC deploy
+            + device re-check. Next card: Shop Mode de-restriction — §8.5
+            deviation ADR first (peek-ahead + not-purchasable escape;
+            BACKLOG top). Not started.
