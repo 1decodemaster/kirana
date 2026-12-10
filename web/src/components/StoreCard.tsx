@@ -44,11 +44,15 @@ export function StoreCard({
   return (
     <section
       aria-label={store.name}
-      // Cross-store drop target: the header and footer areas (and any empty
-      // card) belong to the store; the category sections nested inside are
-      // their own, nearer targets (lib/itemDrag.ts resolves nearest-first).
-      data-dnd="store"
-      data-dnd-store={store.id}
+      // Cross-store drop target — ACTIVE stores only: a done/archived target
+      // is a guaranteed 403 (ADR-0008 decision 2: "reopen it first"), so it
+      // must not look droppable (gate N1). The header/footer areas (and any
+      // empty card) belong to the store; the category sections nested inside
+      // are their own, nearer targets (lib/itemDrag.ts resolves
+      // nearest-first).
+      {...(store.status === 'active'
+        ? { 'data-dnd': 'store', 'data-dnd-store': store.id }
+        : {})}
       className={cn(
         'rounded-card border border-border bg-surface',
         pending && 'opacity-60',

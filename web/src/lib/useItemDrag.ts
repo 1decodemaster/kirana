@@ -24,6 +24,15 @@ import {
   type DropZone,
 } from './itemDrag.js';
 
+/** The click that immediately follows a drop must not toggle the checkbox —
+ *  but ONLY that click. The old sticky `activatedRef` flag stranded after
+ *  every drag (the post-drop click targets the capture root, never the row
+ *  button, so nothing consumed the flag) and ate the next KEYBOARD
+ *  activation of any checkbox. A time box from the drop instant keeps the
+ *  suppression without the stranding: the drop-adjacent click arrives
+ *  within milliseconds; a later keyboard Enter is never swallowed. */
+const DROP_CLICK_WINDOW_MS = 500;
+
 /** Viewport edge band (px) that triggers auto-scroll during a drag. */
 const EDGE_PX = 56;
 /** Auto-scroll step (px) per animation frame while in the edge band. */
@@ -56,9 +65,8 @@ export interface ItemDragController {
   /** Attach to the fixed ghost element; the hook writes its transform. */
   readonly ghostRef: React.RefObject<HTMLDivElement | null>;
   beginPotentialDrag(origin: DragOrigin, event: React.PointerEvent<HTMLElement>): void;
-  /** True once per activated drag — the click that follows a drop must not
-   *  toggle the row's checkbox. Consumed by that click; reset on the next
-   *  press. */
+  /** Swallow the click that immediately follows a drop (time-boxed — a
+   *  later keyboard activation is never eaten; see DROP_CLICK_WINDOW_MS). */
   readonly consumeDragClick: () => boolean;
   /** A drag is live right now (context-menu gate for long-press). */
   readonly isDragActive: () => boolean;
@@ -111,6 +119,7 @@ export function useItemDrag(options: UseItemDragOptions): ItemDragController {
 
   const pressRef = useRef<PressState | null>(null);
   const activatedRef = useRef(false);
+  const dropAtRef = useRef(0);
   const pointRef = useRef({ x: 0, y: 0 });
   const zoneElRef = useRef<HTMLElement | null>(null);
   const rafRef = useRef(0);
@@ -166,6 +175,8 @@ export function useItemDrag(options: UseItemDragOptions): ItemDragController {
 
   /** End the gesture: detach, un-highlight, and either commit or cancel. */
   const finishDrag = (press: PressState, cancelled: boolean): void => {
+    // Opens the drop-click swallow window (see DROP_CLICK_WINDOW_MS).
+    dropAtRef.current = Date.now();
     const { x, y } = pointRef.current;
     const zone = cancelled ? undefined : hitZone(x, y);
     clearHover();
@@ -198,7 +209,7 @@ export function useItemDrag(options: UseItemDragOptions): ItemDragController {
     // pointerId, so a missed release self-heals on the next click) never
     // hijacks the live one.
     if (pressRef.current !== null) return;
-    activatedRef.current = false; // reset click consumption for this gesture
+    activatedRef.current = false; // fresh gesture state
     pointRef.current = { x: event.clientX, y: event.clientY };
 
     const press: PressState = {
@@ -225,7 +236,9 @@ export function useItemDrag(options: UseItemDragOptions): ItemDragController {
       } catch {
         // The pointer vanished before activation (released outside the
         // window within the hold — no pointerup reaches us without
-        // capture): cancel the gesture instead of stranding it.
+        // capture): cancel the gesture instead of stranding it. No drag
+        // ever happened, so a later click must NOT be swallowed.
+        activatedRef.current = false;
         finishDrag(press, true);
         return;
       }
@@ -317,9 +330,10 @@ export function useItemDrag(options: UseItemDragOptions): ItemDragController {
   );
 
   const consumeDragClick = (): boolean => {
-    if (!activatedRef.current) return false;
-    activatedRef.current = false;
-    return true;
+    const droppedAt = dropAtRef.current;
+    if (droppedAt === 0) return false;
+    dropAtRef.current = 0; // consume once, whether the window held or not
+    return Date.now() - droppedAt <= DROP_CLICK_WINDOW_MS;
   };
 
   return {

@@ -313,6 +313,51 @@ test('releasing on the row’s own category changes nothing', async ({ page, req
   await page.waitForTimeout(300);
   expect(await boardOf(request)).toEqual(before);
   await expect(row).toHaveAttribute('aria-checked', 'false');
+
+  // Gate F1 regression: the drop-click suppression is time-boxed, not
+  // sticky — after the window passes, a KEYBOARD activation of the row
+  // still toggles (the sticky-flag version swallowed it on every drag).
+  await page.waitForTimeout(400); // > the 500ms drop-click window
+  await row.focus();
+  await page.keyboard.press('Enter');
+  await expect(row).toHaveAttribute('aria-checked', 'true');
+});
+
+test('moving within the hold window cancels drag-start — scroll stays scroll', async ({
+  page,
+  request,
+}) => {
+  const fx = await fixtures(request);
+  await addRow(request, fx.costcoId, 'Move Test Theta', {
+    qtyValue: 1,
+    unitCode: 'ea',
+    categoryId: fx.produceId,
+  });
+  const before = await boardOf(request);
+
+  await page.goto('/');
+  const card = costcoCard(page);
+  const row = card.getByRole('checkbox', { name: /^Move Test Theta/ });
+  await expect(row).toBeVisible();
+  const box = await row.boundingBox();
+  if (box === null) throw new Error('row not visible');
+
+  // Press, then move past the 10px slop INSIDE the hold window: the
+  // drag-start must die (on touch the browser keeps the gesture — scroll).
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 2 + 15, box.y + box.height / 2 + 30, { steps: 3 });
+  await page.waitForTimeout(HOLD_MS + 200);
+
+  // No ghost, no highlighted zone — the gesture never activated.
+  await expect(page.locator('div.fixed.left-0.top-0')).toHaveCount(0);
+  await expect(page.locator('[data-dnd-hover]')).toHaveCount(0);
+
+  // Release outside the row: no move, no accidental toggle, board intact.
+  await page.mouse.up();
+  await page.waitForTimeout(300);
+  expect(await boardOf(request)).toEqual(before);
+  await expect(row).toHaveAttribute('aria-checked', 'false');
 });
 
 test('the Move to… menu moves a row with the keyboard only (no drag)', async ({
