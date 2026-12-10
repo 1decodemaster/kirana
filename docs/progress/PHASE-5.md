@@ -580,3 +580,51 @@ Next:       Owner: merge PR #8 (feat/list-move). Then lane B: the drag UI on
             keyboard path, §8.10 copy-deck entries, applyListItemPatch
             cross-store support, e2e specs). Then item 2: Shop Mode
             de-restriction ADR (§8.5 deviation).
+
+## Handoff — lane B (drag UI) design notes (written 2026-12-09 at the lane-A session's end)
+
+PR #8 MERGED (0e15860) — §10 order satisfied, the frontend is unblocked. Lane
+B is the next card: the owner-facing gesture that started this batch ("long
+hold drag items to move across categories and stores, from list"). Decisions
+already made — do not re-litigate; cite ADR-0008 (incl. Amendments):
+
+- **Q1 (owner): SILENT merge.** No confirm/undo affordance on drop, merge
+  folds included. Do not build an undo toast for moves.
+- **Server semantics the optimistic UI must mirror:** landing status governs
+  merge eligibility; a merged move's response carries the SURVIVOR row
+  (response `id` ≠ path `id`); retry convergence — a repeated PATCH whose
+  `storeId == current` is a 200 intra-store no-op; the offline replay policy
+  already drops 400/404/409/410 ("server value wins", web/src/lib/offline.ts)
+  — do NOT add clientId dedupe for moves (ADR-0008 decision 8).
+- **Cache work:** `applyListItemPatch` (web/src/api/cache.ts:43-67) cannot
+  express cross-store moves, sortOrder changes, or id-changing merges (the
+  lane-A gate carried this as a lane-B work item). The optimistic update must
+  remove the row from the source store's `items`, insert the response row
+  into the target store's `items` (handling the survivor-id change on merge),
+  and fix `counts` on BOTH stores. Board shape: items are nested per store
+  (listItemDto has no storeId) — key cache ops by store.
+- **Gesture:** the owner asked for LONG-HOLD drag on rows (not a handle):
+  rows are dense, so a ~300-500ms hold before drag-start keeps scroll/tap
+  intact; pointer capture on the stable container per the ReorderList
+  precedent (components/ReorderList.tsx + lib/reorder.ts midpoint helpers);
+  the keyboard path (Space grab / arrows / Space drop / Escape + polite
+  live-region announcements) remains the §8.8 accessible equivalent.
+  ReorderList's known missing edge auto-scroll (BACKLOG) matters MORE here —
+  cross-store drags on a phone span more than one screen; consider solving
+  auto-scroll for both lists.
+- **Drop targets:** category headers within a store card (intra-store: move
+  to another category + position) and OTHER store cards/headers (cross-store;
+  Home stacks store cards vertically, so dropping on a collapsed sibling card
+  is the gesture). Position on drop = request `sortOrder` (float midpoint per
+  §6.8; the server accepts any number).
+- **Copy:** new strings go to the PRD §8.10 deck IN THE SAME PR (AGENTS §5) —
+  expect drag-announce/live-region copy at minimum; reuse the reorder-copy
+  pattern (PRD ~:1157-1163).
+- **Tests:** cache-logic unit tests (merge fold, survivor-id change, counts
+  on both stores) + an e2e spec in the check-item.spec.ts structure (pointer-
+  event drag like the aisle-order spec; 375×667 + 390×844; keyboard-only
+  path; SSE two-context follow like live-sync.spec.ts). `pnpm verify` +
+  `pnpm e2e` green before commit; gate review per §11 (range = the branch).
+- **Item 2 after lane B:** Shop Mode de-restriction (§8.5 deviation ADR
+  first — peek ahead + not-purchasable escape; the old [P1.5?] BACKLOG peek
+  item is superseded by the owner-requested entry at BACKLOG top).
