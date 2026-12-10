@@ -1,7 +1,8 @@
 # ADR-0008 — Item move: across categories and stores via PATCH /list-items/:id
 
-**Status:** Proposed — owner acceptance is the merge of the `contract:` PR
-carrying this ADR (AGENTS §4.4: ADR first, accepted, then implement).
+**Status:** Accepted (owner, 2026-12-09 — chat instruction "merge q1.
+proceed"; acceptance = merge of the `contract:` PR carrying this ADR,
+AGENTS §4.4).
 **Date:** 2026-12-09
 **Phase:** post-1.0 batch (owner-requested 2026-12-09, docs/BACKLOG.md)
 **Refs:** PRD §4.6 (store lifecycle), §7.2 #13, §7.5, INV-9, §6.5/§6.7
@@ -141,13 +142,13 @@ Three existing constraints shape the design:
 
 ## Consequences
 
-- **DECISION NEEDED (owner — raised in the contract PR):** the merge path's
-  hard delete of the source row — does §8.1's explicit confirm/undo apply
-  (merges are not un-sum reversible: a units-differ replacement can drop the
-  target's qty info), or does ADR-0007's silent-merge precedent govern (adds
-  merge silently today)? Default if unanswered (§21 discipline: note and move
-  on): silent merge, matching the add path. Lane B must not design the
-  gesture's confirm/undo affordance until the owner answers.
+- **Q1 RESOLVED (owner, 2026-12-09):** the merge path's hard delete of the
+  source row follows **ADR-0007's silent-merge precedent** — no §8.1
+  confirm/undo affordance for the drag gesture (adds merge silently today;
+  the merged result is visible in the surviving row immediately). Lane B
+  designs no confirm/undo for merge-drops. (As raised: merges are not
+  un-sum reversible — a units-differ replacement can drop the target's qty
+  info; owner answered with the default-if-unanswered: silent merge.)
 - Contract v1.5; openapi regenerated; this `contract:` PR (ADR + schema +
   tests) merges **before** dependent work (AGENTS §4.1; §10 merge order:
   contracts → backend → frontend → docs/E2E).
