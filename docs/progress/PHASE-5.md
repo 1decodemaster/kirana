@@ -532,3 +532,51 @@ Next:       Owner: answer ADR-0008 Q1; merge the gate PR then the contract
             converged-not-dropped; `storeId == current` exempt from the
             decision-2 status check; merge-path × request-explicit qty/unit
             pinned in tests.
+
+## 2026-12-09 — lane A — post-1.0 batch item 1: server move branch (ADR-0008)
+Built:      patchListItem move branch (feat 134c099 + fix 8873087):
+            cross-store moves validate the target store (404
+            unknown/cross-household/deleted; 403 done/archived "reopen
+            first"), then take the simple path (row lands as-is, sort
+            defaults to the target end, one transaction emitting
+            delete@old-store + update@new-store) or the merge path (ADR-0007
+            rules delegated to the shared mergeAddIntoRow — incoming = the
+            source row, request-explicit overrides; source hard-deleted;
+            response carries the survivor). storeId == current stays on the
+            untouched intra-store path, exempt from target checks, so
+            retried moves converge with a 200. 18 integration tests. PR #8
+            awaits merge; lane B (drag UI) follows per §10 order.
+Tests:      pnpm verify green at commit (459: server 240 incl. 18 move
+            tests, shared 108, db 45, web 66). Two catches en route — a
+            typecheck-only error in the first batch and a parse error in the
+            fix batch (escaped apostrophe) — both fixed before commit and
+            recorded in the commit messages (§9.1). Gate: round 1
+            REQUEST_CHANGES (F1 MUST-FIX — move+reopen onto an occupied
+            target minted a second active row; the ADR self-contradicted on
+            source- vs landing-keyed merge eligibility; F2 matrix gaps; Q1)
+            → ADR amendment + one-line fix + 5 tests → round 2 APPROVE
+            0/0/0/1-NIT (NIT: stale decision-4 phrasing — reworded in the
+            resolution commit). Reports:
+            .review/resolved/2026-12-09_134c099.md + _8873087.md.
+Decisions:  Landing status governs merge eligibility (ADR-0008 Amendments —
+            owner-visible consequence: a reopened bought/cleared source folds
+            into the survivor instead of duplicating). Q1 (owner): silent
+            merge — no confirm/undo affordance for the drag gesture.
+            Explicit-null qty/unit on the merge path follow mergeAddIntoRow
+            semantics (pinned in Amendments). The pre-existing intra-store
+            reopen duplicate → BACKLOG (frozen by decision 3; needs its own
+            decision).
+Deviations: None. (ADR-0008 amended within its acceptance session — the
+            amendment history is recorded in its Amendments section.)
+Learned:    An ADR can contradict itself: decision 5 (source status) and
+            decision 6 (landing status) each read fine alone; the gate's
+            invariant trace (one active row per (store, item)) caught the
+            composition hole. When a rule is stated twice, check both
+            phrasings against the same invariant. Also: delegation-message
+            claims are reviewable evidence — round 2 caught an inaccurate
+            checked_at claim about a test helper (immaterial, but recorded).
+Next:       Owner: merge PR #8 (feat/list-move). Then lane B: the drag UI on
+            Home (long-press drag, cross-category + cross-store drop targets,
+            keyboard path, §8.10 copy-deck entries, applyListItemPatch
+            cross-store support, e2e specs). Then item 2: Shop Mode
+            de-restriction ADR (§8.5 deviation).

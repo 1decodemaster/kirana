@@ -66,7 +66,7 @@ Three existing constraints shape the design:
    unchanged, single `update` event as today.
 
 4. **Cross-store move — simple path** (no active row for `(target store,
-   item)`, or source `status ≠ 'active'`):
+   item)`, or the row lands as bought/cleared — decision 6):
    - row updates: `store_id` = target; `category_id` = the request's
      `categoryId` when present — an explicit `null` clears the category,
      matching intra-store PATCH semantics (`listItems.ts` keeps on
@@ -79,9 +79,11 @@ Three existing constraints shape the design:
      from cache; new store `op='update'` for the same id — consumers
      refetch that store (it is in `changedStoreIdsSince`, so
      `/board?since=` self-heals).
-   - `bought`/`cleared` rows never merge (ADR-0007) — they land in the
-     target store as-is and may coexist with an active row for the same
-     item (the invariant governs active rows only).
+   - rows **landing** `bought`/`cleared` never merge (ADR-0007) — they land
+     in the target store as-is and may coexist with an active row for the
+     same item (the invariant governs active rows only). A bought/cleared
+     source that lands **active** (reopened by the patch) follows decision
+     5's merge rules — see Amendments (F1).
 
 5. **Cross-store move — merge path** (landing status `'active'` — the source
    is active, **or a bought/cleared source this patch reopens** (F1

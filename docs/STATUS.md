@@ -28,9 +28,9 @@ owner-requested fixes batch, then P6 (§13).
 
 ## In progress
 - Awaiting owner: LXC rebuild + device re-check (see Latest changes).
-- Reviewer gate: 0 open · waivers none · last reviewed 90b5fbe..e19b46d
-  (contract v1.5 APPROVE round 2; reports .review/resolved/). PRs await
-  merge: chore/reviewer-gate; contract: item-move (ADR-0008, Q1 pending).
+- Reviewer gate: 0 open · waivers none · last reviewed b167342..8873087
+  (move branch APPROVE round 2; reports .review/resolved/). PR #8 awaits
+  owner merge; then lane B (drag UI).
 
 ## Blocked
 - none.
@@ -43,15 +43,15 @@ owner-requested fixes batch, then P6 (§13).
 
 ## Next
 - Post-1.0 fixes/upgrades batch (owner-requested 2026-12-09, first priority
-  after device re-check): (1) drag item-move — contract v1.5 + ADR-0008
-  PR'd, lane A/B follow merge (Q1 pending owner); (2) Shop Mode
-  de-restriction — §8.5 deviation + ADR. Scope: docs/BACKLOG.md top.
+  after device re-check): (1) drag item-move — contract + ADR-0008 merged,
+  backend PR #8 pending merge, lane B drag UI next (Q1: silent merge);
+  (2) Shop Mode de-restriction — §8.5 deviation + ADR. Scope: BACKLOG top.
 - P6 — Intelligence (§13), five independent increments, only after the
   device re-check. Nothing in P0–P5 calls an LLM; FEATURE_LLM stays off.
 
 ## Contract state
-shared/contracts.ts @ v1.5 in flight (ADR-0008 contract PR — v1.4/ADR-0005
-until merge). openapi.json current. Schema hash pinned at 0003.
+shared/contracts.ts @ v1.5 (ADR-0008) — landed at b167342. openapi.json
+current. Schema hash pinned at 0003.
 
 ## Migration lock
 0004 applied (ADR-0007). Next free: 0005 — reserved for alias soft-delete
