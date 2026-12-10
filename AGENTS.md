@@ -208,10 +208,19 @@ Then open **only** the files you intend to change or test.
 2. Read docs/STATUS.md
 3. Read docs/progress/PHASE-<current>.md
 4. Read ADRs newer than your last entry
-5. Confirm the current task card and its STOP WHEN condition
+5. Review-gate sweep — `ls .review/open/`: non-empty? Resolving or waiving
+   those findings is the first work item, before any task card (policy:
+   `.review/README.md`).
+6. Confirm the current task card and its STOP WHEN condition
 ```
 
 ### End of session (mandatory, even if unfinished)
+
+**Review gate first:** if commits exist since the last reviewed range, delegate the
+`reviewer` subagent with the range (`<base>..<head`), head short-sha, today's date, and
+the task-card id — its shell is read-only git, so supply metadata upfront. Process the
+verdict per `.review/README.md` (MUST-FIX blocks the merge; SHOULD-FIX waivers need the
+owner), and commit the report files with — or immediately after — the checkpoint commit.
 
 Append to `docs/progress/PHASE-N.md`:
 
