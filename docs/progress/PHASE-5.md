@@ -422,3 +422,35 @@ Learned:    'Works on my machine' for docker builds can mean 'my
 Next:       Owner: on the LXC — git pull && docker compose up --build -d
             && curl -s localhost:8080/healthz; then the device re-check
             from the previous entry.
+
+## 2026-12-09 — lane C — reviewer gate scaffold (no task card)
+Built:      Read-only `reviewer` subagent (.opencode/agents/reviewer.md,
+            pinned to spark-c081-vllm GLM-5.3 Flash — the model the Recall
+            project's review gate has proven) + .opencode/opencode.jsonc
+            delegation grant; .review/ queue (open/resolved/ignored + README
+            protocol: severity policy, move-only lifecycle, checkpoint
+            delegation with range metadata); AGENTS §11 wired — gate sweep
+            at session start, review checkpoint before the log/STATUS writes.
+            Reviewer is permission-locked: no code edits, shell = read-only
+            git, reads of data/**, db/data/**, *.db denied (household data,
+            §8). Its checklist carries the §13 rejection list (contract+ADR,
+            lanes, Zod boundaries, copy deck, 44px, data ethics) as review
+            criteria. Adapted from Recall's arrangement — process only,
+            nothing project-specific copied. Owner-requested.
+Tests:      pnpm verify green before the commit (437 unit/integration); no
+            application code touched — docs/config only.
+Decisions:  Reviewer model pinned to the same local GLM endpoint Recall uses
+            (deeper than the worker; local-only per §8). Waiver channel =
+            ignored/ file (waived-by: owner) + STATUS note; no separate
+            STATUS section yet. `review-status` script deferred — the
+            STATUS review-gate line starts at the first gate run.
+Deviations: None. (AGENTS §11 amended as part of the scaffold — owner
+            requested the review-gate adoption.)
+Learned:    OpenCode agent files accept `permissions` frontmatter (ordered,
+            last-match-wins; opencode.ai/docs/agents) — the reviewer's
+            read-only guarantee is config, not prompt discipline. Verify
+            config keys against the V2 docs before copying another project's
+            setup.
+Next:       Owner: review + merge the `chore/reviewer-gate` PR; then open the
+            first task card of the post-1.0 batch (BACKLOG top section —
+            drag item-move needs the `contract:` PR first).

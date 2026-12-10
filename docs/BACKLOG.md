@@ -3,6 +3,32 @@
 Anything noticed while working that belongs to a later phase or is out of scope
 for v1 (PRD §1.5). Do not implement ahead — write it here instead (AGENTS.md §3).
 
+## Next deliverable — owner-requested fixes/upgrades (2026-12-09)
+
+- [post-1.0] **Long-press drag to move list items across categories AND
+  stores** (from the list screen), with backend support. Category-move is
+  already contractable (`PATCH /list-items/{id}` takes `categoryId` +
+  `sortOrder`), but **store-move is not**: `storeId` is absent from the patch
+  schema, and a cross-store move must emit change_log for BOTH stores (the
+  old store's subscribers must see the removal, not just an update). So this
+  is a contract change → `contract:` PR + ADR (shared/) first, then lane A
+  backend, then lane B UI, then lane D e2e. UI precedent: `ReorderList`
+  pointer-drag — note its known auto-scroll gap (item below) applies to
+  cross-category drags too. 44px targets, `prefers-reduced-motion`, and the
+  keyboard path (move must be operable without drag) are mandatory.
+- [post-1.0] **Shop Mode is too restrictive** — §8.5's strict "only the
+  current category is expanded" forces buy order and leaves no escape when an
+  item is not purchasable right now: the shopper cannot check it, cannot
+  skip/defer it, and cannot see later aisles. This supersedes the `[P1.5?]`
+  peek item below (tap-to-expand collapsed headers is the minimal fix for
+  visibility, but the not-purchasable escape — skip or defer-with-reason —
+  is the other half of the owner's ask). PRD §8.5 deviation → **ADR before
+  code** (AGENTS.md §4.4). Any new microcopy goes to the §8.10 deck in the
+  same PR. Lane B (+ D e2e); P1.5's "zero new tables" constraint still
+  holds unless the ADR says otherwise.
+
+## Older / noticed-while-working
+
 - [P3?] `item_aliases` has no `deleted_at` — alias removal is a hard row
   delete (UI confirms first). If soft-deleted aliases ever matter, claim
   migration 0005 for a `deleted_at` column + partial-index rethink.
