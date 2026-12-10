@@ -29,6 +29,13 @@ for v1 (PRD §1.5). Do not implement ahead — write it here instead (AGENTS.md 
 
 ## Older / noticed-while-working
 
+- [post-1.0] Pre-existing intra-store reopen duplicate: `PATCH
+  {status:'active'}` on a bought row in a store that already has an active
+  row for the same item mints a second active row (patchListItem never
+  duplicate-checked; ADR-0008 decision 3 froze intra-store behavior, while
+  the cross-store path was fixed by the lane-A gate F1 amendment — landing
+  status governs). Needs its own decision: extend the merge rules to
+  intra-store reopen, or refuse the reopen.
 - [post-1.0] The add path does not enforce INV-9: `getActiveStore`
   (server/services/catalog.ts) checks existence/household/deleted only —
   adding an item to a `done`/`archived` store leaves active rows in a done

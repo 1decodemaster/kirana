@@ -97,10 +97,11 @@ export function patchListItem(
     if (target.status !== 'active') {
       throw httpError(403, 'FORBIDDEN', 'Store is done/archived — reopen it first');
     }
-    // Decision 6: only an active source merges; a patch landing as
-    // bought/cleared never does (the row is not an active-quantity add).
-    const mergeEligible =
-      row.status === 'active' && (patch.status === undefined || patch.status === 'active');
+    // Decision 6 (as amended by the lane-A gate F1): the LANDING status
+    // governs — a bought/cleared source reopened onto an occupied target
+    // lands active and must merge (the ADR-0007 invariant is about the
+    // landing state); a row landing bought/cleared never merges.
+    const mergeEligible = (patch.status ?? row.status) === 'active';
     if (mergeEligible) {
       const survivor = db
         .prepare(

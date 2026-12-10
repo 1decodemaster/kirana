@@ -242,7 +242,7 @@ export function seedCatalogItem(
 export interface SeedListItemInput {
   readonly storeId: string;
   readonly itemId: string;
-  readonly status?: 'active' | 'bought';
+  readonly status?: 'active' | 'bought' | 'cleared';
   readonly qty?: number | null;
   readonly unit?: string | null;
   readonly categoryId?: string | null;

@@ -146,7 +146,7 @@ describe('PATCH /list-items/:id — cross-store move (ADR-0008, contract v1.5)',
   }
 
   interface MoveFixtureOpts {
-    readonly sourceStatus?: 'active' | 'bought';
+    readonly sourceStatus?: 'active' | 'bought' | 'cleared';
     readonly qty?: number | null;
     readonly unit?: string | null;
     readonly note?: string | null;
@@ -426,6 +426,113 @@ describe('PATCH /list-items/:id — cross-store move (ADR-0008, contract v1.5)',
       .prepare('SELECT store_id FROM list_items WHERE id = ?')
       .get(f.sourceRowId) as { store_id: string };
     expect(row.store_id).toBe(f.sourceStore);
+  });
+
+  it('reopen-move onto an occupied target merges — never a second active row (gate F1)', async () => {
+    const f = await moveFixture({ sourceStatus: 'bought' });
+    const survivorId = seedListItem(app, {
+      storeId: f.targetStore,
+      itemId: f.itemId,
+      qty: 1,
+      unit: 'kg',
+      createdAt: clock.now(),
+    });
+    const res = await patchRow(f.sourceRowId, { storeId: f.targetStore, status: 'active' });
+    expect(res.statusCode).toBe(200);
+    const body = listItemMutationResponseSchema.parse(res.json());
+    // Decision 6 (amended): the landing status governs — a reopened source
+    // lands active and folds into the survivor instead of minting a second
+    // active row (ADR-0007 invariant).
+    expect(body.listItem.id).toBe(survivorId);
+    expect(body.listItem.qtyValue).toBe(3); // 2 (source, folded) + 1
+    expect(body.listItem.status).toBe('active');
+    expect(countRow(f.sourceRowId)).toBe(0);
+    const actives = (
+      app.db
+        .prepare(`SELECT COUNT(*) AS n FROM list_items WHERE store_id = ? AND item_id = ? AND status = 'active'`)
+        .get(f.targetStore, f.itemId) as { n: number }
+    ).n;
+    expect(actives).toBe(1);
+    expect(changeEvents()).toEqual([
+      { op: 'delete', store_id: f.sourceStore, entity_id: f.sourceRowId },
+      { op: 'update', store_id: f.targetStore, entity_id: survivorId },
+    ]);
+  });
+
+  it('reopen-move with a cleared source also merges — one active row (gate F1 variant)', async () => {
+    const f = await moveFixture({ sourceStatus: 'cleared' });
+    const survivorId = seedListItem(app, {
+      storeId: f.targetStore,
+      itemId: f.itemId,
+      qty: 1,
+      unit: 'kg',
+      createdAt: clock.now(),
+    });
+    const res = await patchRow(f.sourceRowId, { storeId: f.targetStore, status: 'active' });
+    expect(res.statusCode).toBe(200);
+    const body = listItemMutationResponseSchema.parse(res.json());
+    expect(body.listItem.id).toBe(survivorId);
+    expect(body.listItem.qtyValue).toBe(3); // 2 (source, folded) + 1
+    expect(countRow(f.sourceRowId)).toBe(0);
+    const actives = (
+      app.db
+        .prepare(`SELECT COUNT(*) AS n FROM list_items WHERE store_id = ? AND item_id = ? AND status = 'active'`)
+        .get(f.targetStore, f.itemId) as { n: number }
+    ).n;
+    expect(actives).toBe(1);
+  });
+
+  it('merge: request-explicit unitCode overrides the source (residual observation 3, second half)', async () => {
+    const f = await moveFixture(); // 2 kg
+    seedListItem(app, { storeId: f.targetStore, itemId: f.itemId, qty: 1, unit: 'kg', createdAt: clock.now() });
+    const res = await patchRow(f.sourceRowId, { storeId: f.targetStore, unitCode: 'ea' });
+    const body = listItemMutationResponseSchema.parse(res.json());
+    // The request unit overrides; the source qty (2) carries into the
+    // differ-units replacement — the survivor's qty is NOT summed.
+    expect(body.listItem.qtyValue).toBe(2);
+    expect(body.listItem.unitCode).toBe('ea');
+  });
+
+  it('merge: source-null unit passes through as its own value (null ≠ survivor unit)', async () => {
+    const f = await moveFixture({ qty: 2, unit: null });
+    seedListItem(app, { storeId: f.targetStore, itemId: f.itemId, qty: 1, unit: 'kg', createdAt: clock.now() });
+    const res = await patchRow(f.sourceRowId, { storeId: f.targetStore });
+    const body = listItemMutationResponseSchema.parse(res.json());
+    // (2, null) onto (1, 'kg'): null unit counts as its own value and the
+    // source carries a qty → replacement (2, null), NOT the sum (3, 'kg').
+    expect(body.listItem.qtyValue).toBe(2);
+    expect(body.listItem.unitCode).toBeNull();
+  });
+
+  it('merge: categoryId — absent carries the source category, explicit null clears', async () => {
+    const f = await moveFixture(); // source in Produce
+    const dairy = seededCategoryId(app, 'Dairy & Eggs');
+    seedListItem(app, {
+      storeId: f.targetStore,
+      itemId: f.itemId,
+      categoryId: dairy,
+      qty: 1,
+      unit: 'kg',
+      createdAt: clock.now(),
+    });
+    const carried = await patchRow(f.sourceRowId, { storeId: f.targetStore });
+    let body = listItemMutationResponseSchema.parse(carried.json());
+    expect(body.listItem.categoryId).toBe(f.categoryId); // the source's category replaces the survivor's
+    const survivorId = body.listItem.id;
+
+    // Explicit null clears (Q2 pin) on a second merge.
+    const secondSource = seedListItem(app, {
+      storeId: f.sourceStore,
+      itemId: f.itemId,
+      categoryId: f.categoryId,
+      qty: 1,
+      unit: 'kg',
+      createdAt: clock.now(),
+    });
+    const cleared = await patchRow(secondSource, { storeId: f.targetStore, categoryId: null });
+    body = listItemMutationResponseSchema.parse(cleared.json());
+    expect(body.listItem.id).toBe(survivorId);
+    expect(body.listItem.categoryId).toBeNull();
   });
 });
 
