@@ -29,6 +29,18 @@ for v1 (PRD §1.5). Do not implement ahead — write it here instead (AGENTS.md 
 
 ## Older / noticed-while-working
 
+- [post-1.0] "What's new" popup for first-time viewers of an update
+  (owner idea, 2026-12-10): on load, compare the app version (from
+  /healthz — already fetched for the About section) against a
+  localStorage stamp (`kirana.whatsnew-seen`); on mismatch show the
+  release's features once, dismissible — the coach-mark pattern
+  (lib/coachmark.ts) generalized. Hand-curated bullets in a small
+  bundled whatsNew.ts mirroring CHANGELOG.md; NOT cookies (they ride
+  every request), no server state, no telemetry (§8), skipped when
+  healthz is unreachable. New strings to the §8.10 deck in the same
+  PR; Sheet focus-trap machinery or a coach-mark-style banner card.
+  Note: the drag UI shipped inside v1.0.0 — the first popup needs a
+  version bump (v1.1.0) to announce it. Size: S.
 - [post-1.0] Move-to-sheet category scope (drag-UI gate Q1, owner
   2026-12-10): KEEP the reachability mirror — the sheet offers the
   categories present in the row's own store + Uncategorized + the other
