@@ -3462,7 +3462,7 @@
     "/api/v1/list-items/{id}": {
       "patch": {
         "operationId": "patchListItem",
-        "summary": "Update qty, unit, category, note, status or sortOrder",
+        "summary": "Update qty, unit, category, note, status, sortOrder — or move the row to another store (ADR-0008; a merged move may return a different row id)",
         "tags": [
           "list"
         ],
@@ -3631,6 +3631,26 @@
               }
             }
           },
+          "FORBIDDEN": {
+            "description": "FORBIDDEN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "VALIDATION_FAILED": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
           "CONFLICT_STALE": {
             "description": "CONFLICT_STALE",
             "content": {
@@ -3726,6 +3746,10 @@
                   },
                   "sortOrder": {
                     "type": "number"
+                  },
+                  "storeId": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
                   }
                 }
               }

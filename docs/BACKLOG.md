@@ -29,6 +29,13 @@ for v1 (PRD §1.5). Do not implement ahead — write it here instead (AGENTS.md 
 
 ## Older / noticed-while-working
 
+- [post-1.0] The add path does not enforce INV-9: `getActiveStore`
+  (server/services/catalog.ts) checks existence/household/deleted only —
+  adding an item to a `done`/`archived` store leaves active rows in a done
+  store (§4.6 says "DONE→ACTIVE on any new item"; no server code flips it,
+  and the move contract (ADR-0008) rejects non-active targets rather than
+  mirroring the laxness). Decide: flip-on-add (and document) or reject on
+  add too — then align both paths.
 - [P3?] `item_aliases` has no `deleted_at` — alias removal is a hard row
   delete (UI confirms first). If soft-deleted aliases ever matter, claim
   migration 0005 for a `deleted_at` column + partial-index rethink.
