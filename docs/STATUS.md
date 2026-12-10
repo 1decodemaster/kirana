@@ -1,8 +1,7 @@
 # STATUS
-Updated: 2026-12-10 — lane B drag UI on `feat/board-move-ui` (67e24c0,
-60c82a7, e2945c6, 2224fb8); gate CLEARED at round 3 (APPROVE 0/0/0/0,
-reports in .review/resolved/). Next: owner PR + merge; then the Shop
-Mode de-restriction ADR.
+Updated: 2026-12-10 — drag UI MERGED (PR #9 @ 7c4c9dc; gate round 3
+APPROVE 0/0/0/0; owner UAT passed on a snapshot-DB local host). Next:
+LXC deploy + device re-check, then the Shop Mode de-restriction ADR.
 
 ## This session (lane B — drag UI, post-1.0 batch item 1)
 - Long-press drag-move on Home (ADR-0008 contract+server already merged):
@@ -27,25 +26,29 @@ Mode de-restriction ADR.
 - Device fix + LXC build fix pushed (0b95fff, 8b1f1f5) — deploy pending.
 
 ## In progress
-- Reviewer gate CLEARED: rounds 1–2 REQUEST_CHANGES (F1/F2/N1/N2 + Q1)
-  addressed (e2945c6, 2224fb8) + owner Q1 answer; round 3 APPROVE
-  0/0/0/0. Reports: .review/resolved/2026-12-09_60c82a7.md,
-  2026-12-10_e2945c6.md, 2026-12-10_2224fb8.md (resolution logs
-  appended; open/ empty). Previous: last reviewed b167342..8873087 (move
-  branch APPROVE round 2). PR #8 MERGED (0e15860).
-- Awaiting owner: LXC rebuild + device re-check (add pane on iPhone);
-  PR + merge of `feat/board-move-ui`.
+- Drag UI card CLOSED: gate rounds 1–2 REQUEST_CHANGES addressed
+  (e2945c6, 2224fb8) + owner Q1 answer; round 3 APPROVE 0/0/0/0; PR #9
+  merged @ 7c4c9dc. Reports: .review/resolved/ (resolution logs
+  appended); open/ empty. Previous: b167342..8873087 (move branch).
+  PR #8 MERGED (0e15860).
+- Local env note: a UAT server runs on :8080 from `data/uat.db`
+  (VACUUM INTO snapshot; real `data/kirana.db` untouched — disposable).
+  The `kirana` docker container (Nov-27 build, pre-move-branch) was
+  stopped to reclaim the port; `docker start kirana` restores it (stop
+  the UAT node process first). Log: /tmp/opencode/kirana-uat.log.
+- Awaiting owner: LXC rebuild + device re-check (add pane + drag gesture
+  on iPhone).
 
 ## Blocked
 - none.
 
 ## Owner items (only human steps left)
-- On the LXC: `git pull && docker compose up --build -d`, healthz check.
+- On the LXC: `git pull && docker compose up --build -d`, healthz check
+  (v1.0.0 device fix + LXC build fix + the drag UI all ride this deploy).
 - Re-check the add pane on iPhone 18 Pro Chrome iOS + iOS Safari after
-  the deploy; record both lines in docs/progress/PHASE-5.md.
+  the deploy; record both lines in docs/progress/PHASE-5.md. Try the new
+  drag gesture there too (hold-vs-scroll feel on real iOS).
 - Delete data/kirana.db.pre-drill when satisfied.
-- Merge the drag UI PR (`feat/board-move-ui`) once the gate clears
-  (67e24c0 + 60c82a7 + e2945c6 + 2224fb8).
 
 ## Next
 - Post-1.0 batch item 2: Shop Mode de-restriction — §8.5 deviation ADR
