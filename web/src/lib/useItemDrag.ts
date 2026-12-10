@@ -210,6 +210,12 @@ export function useItemDrag(options: UseItemDragOptions): ItemDragController {
     // hijacks the live one.
     if (pressRef.current !== null) return;
     activatedRef.current = false; // fresh gesture state
+    // A fresh pointerdown closes the PRIOR drop's click window: the
+    // drop-adjacent click never has a pointerdown before it (it completes
+    // the drag's own pointer sequence), but a real tap on another row does
+    // — without this reset, drop-then-check-next-item within 500ms would
+    // have its toggle eaten (gate round-2 F1).
+    dropAtRef.current = 0;
     pointRef.current = { x: event.clientX, y: event.clientY };
 
     const press: PressState = {
@@ -237,9 +243,11 @@ export function useItemDrag(options: UseItemDragOptions): ItemDragController {
         // The pointer vanished before activation (released outside the
         // window within the hold — no pointerup reaches us without
         // capture): cancel the gesture instead of stranding it. No drag
-        // ever happened, so a later click must NOT be swallowed.
+        // ever happened, so a later click must NOT be swallowed — undo the
+        // stamp finishDrag just laid.
         activatedRef.current = false;
         finishDrag(press, true);
+        dropAtRef.current = 0;
         return;
       }
       setDragging({

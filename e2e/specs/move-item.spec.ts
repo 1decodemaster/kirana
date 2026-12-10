@@ -317,10 +317,46 @@ test('releasing on the row’s own category changes nothing', async ({ page, req
   // Gate F1 regression: the drop-click suppression is time-boxed, not
   // sticky — after the window passes, a KEYBOARD activation of the row
   // still toggles (the sticky-flag version swallowed it on every drag).
-  await page.waitForTimeout(400); // > the 500ms drop-click window
+  // The cumulative waits (300+400ms, plus the board read between them)
+  // outlive the 500ms drop-click window.
+  await page.waitForTimeout(400);
   await row.focus();
   await page.keyboard.press('Enter');
   await expect(row).toHaveAttribute('aria-checked', 'true');
+});
+
+test('a tap on another row inside the drop-click window still toggles', async ({
+  page,
+  request,
+}) => {
+  // Gate F1 round-2 regression: suppression is scoped to the drag's own
+  // pointer sequence — a fresh pointerdown (a real tap on another row)
+  // closes the prior drop's window. On the time-box-only version this
+  // tap is swallowed and aria-checked never flips.
+  const fx = await fixtures(request);
+  await addRow(request, fx.costcoId, 'Move Test Iota', {
+    qtyValue: 1,
+    unitCode: 'ea',
+    categoryId: fx.produceId,
+  });
+  await addRow(request, fx.costcoId, 'Move Test Anchor', {
+    qtyValue: 1,
+    unitCode: 'ea',
+    categoryId: fx.produceId,
+  });
+
+  await page.goto('/');
+  const card = costcoCard(page);
+  const row = card.getByRole('checkbox', { name: /^Move Test Iota/ });
+  await expect(row).toBeVisible();
+  const ownZone = card.locator(`[data-dnd="category"][data-dnd-category="${fx.produceId}"]`);
+
+  await dragRowTo(page, row, ownZone); // no-op drop on the row's own category
+
+  // Immediately — inside the 500ms window — tap a DIFFERENT row.
+  const anchor = card.getByRole('checkbox', { name: /^Move Test Anchor/ });
+  await anchor.click();
+  await expect(anchor).toHaveAttribute('aria-checked', 'true');
 });
 
 test('moving within the hold window cancels drag-start — scroll stays scroll', async ({
