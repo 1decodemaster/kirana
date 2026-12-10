@@ -1,7 +1,8 @@
 # STATUS
-Updated: 2026-12-10 — drag UI MERGED (PR #9 @ 7c4c9dc; gate round 3
-APPROVE 0/0/0/0; owner UAT passed on a snapshot-DB local host). Next:
-LXC deploy + device re-check, then the Shop Mode de-restriction ADR.
+Updated: 2026-12-10 — drag UI MERGED (PR #9 @ 7c4c9dc). Branding card
+(splash + regenerated icons) on `feat/branding`, pushed, owner gate
+waived, awaiting owner UAT + merge. Next: LXC deploy + device re-check,
+then the Shop Mode de-restriction ADR.
 
 ## Merged this session (lane B — drag UI, post-1.0 batch item 1)
 - Long-press drag-move on Home (ADR-0008): 350ms hold, category-section +
@@ -15,6 +16,10 @@ LXC deploy + device re-check, then the Shop Mode de-restriction ADR.
 - Device fix + LXC build fix pushed (0b95fff, 8b1f1f5) — deploy pending.
 
 ## In progress
+- Branding card (`feat/branding`, pushed, PR open): brand splash on full
+  loads + favicon/manifest icons regenerated from the text-free artwork;
+  owner waived the reviewer gate ("skip review as the change would be
+  minimal"). The :8080 UAT server serves it; awaiting owner UAT + merge.
 - Local env note: a UAT server runs on :8080 from `data/uat.db`
   (VACUUM INTO snapshot; real `data/kirana.db` untouched — disposable).
   The `kirana` docker container (Nov-27 build, pre-move-branch) was
