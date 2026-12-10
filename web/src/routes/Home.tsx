@@ -1,7 +1,13 @@
-import { useCallback, useEffect, useReducer, useState } from 'react';
+import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { Plus } from 'lucide-react';
-import type { AddListItemRequest, BoardResponse, ListItemDto, StoreDto } from '@kirana/shared';
+import type {
+  AddListItemRequest,
+  BoardResponse,
+  ListItemDto,
+  PatchListItemRequest,
+  StoreDto,
+} from '@kirana/shared';
 import {
   useAddListItem,
   useBoard,
@@ -15,6 +21,7 @@ import {
   useStoreAction,
   useUpdateStore,
 } from '../api/queries';
+import { findItem } from '../api/cache';
 import { StoreCard } from '../components/StoreCard';
 import { ConfirmSheet } from '../components/Sheet';
 import { MenuSheet } from '../components/MenuSheet';
@@ -22,6 +29,9 @@ import { StoreFormSheet, type StoreFormValues } from '../components/StoreFormShe
 import { AddItemSheet } from '../components/AddItemSheet';
 import { UndoToast } from '../components/UndoToast';
 import { dismissAddCoachMark, isAddCoachMarkDismissed } from '../lib/coachmark';
+import { dropTargetLabel } from '../lib/itemDrag';
+import { useItemDrag } from '../lib/useItemDrag';
+import { qtyText } from '../lib/format';
 import { cn } from '../lib/utils';
 
 const EXPANDED_KEY = 'kirana.expanded-stores';
@@ -41,7 +51,8 @@ interface SheetState {
     | 'delete-item'
     | 'delete-store'
     | 'pick-store'
-    | 'add-item';
+    | 'add-item'
+    | 'move-item';
   readonly storeId?: string;
   readonly itemId?: string;
 }
@@ -149,6 +160,22 @@ export function Home(): React.JSX.Element {
     [addListItem, onMutationError],
   );
 
+  // Long-press drag-move (ADR-0008): the controller reads the board through
+  // a ref so the options stay stable across the early returns below and a
+  // mid-drag refetch never leaves a drop working from stale counts.
+  const dragBoardRef = useRef<BoardResponse | undefined>(undefined);
+  const drag = useItemDrag({
+    storeItemCount: (storeId) =>
+      dragBoardRef.current?.stores.find((s) => s.id === storeId)?.items.length ?? 0,
+    targetLabel: (zone) => dropTargetLabel(dragBoardRef.current, zone),
+    onDrop: (origin, patch) => {
+      patchItem.mutate({ id: origin.item.id, patch }, { onError: onMutationError });
+    },
+  });
+  useEffect(() => {
+    dragBoardRef.current = board.data;
+  });
+
   if (board.isPending) {
     return (
       <div className="p-4">
@@ -255,6 +282,61 @@ export function Home(): React.JSX.Element {
           },
         ] as const);
 
+  // "Move to…" (ADR-0008): the drag-free equivalent. The row's checkbox owns
+  // Space/Enter (§8.8), so a grab-and-arrows gesture can't hang off the row
+  // itself — the menu is the keyboard-operable path (BACKLOG: "move must be
+  // operable without drag") and the escape hatch when a drag isn't handy.
+  // Targets mirror what the drag can reach: the categories present in the
+  // row's own store, Uncategorized, and the other active stores (the row's
+  // category carries across stores, ADR-0008 decision 4).
+  const moveItemId = sheet?.kind === 'move-item' ? sheet.itemId : undefined;
+  const moveItem =
+    moveItemId === undefined
+      ? undefined
+      : (() => {
+          const found = findItem(data, moveItemId);
+          if (found === undefined) return undefined;
+          const originRow = found.store.items[found.index];
+          if (originRow === undefined) return undefined;
+          const move = (patch: PatchListItemRequest, targetLabel: string): void => {
+            drag.announce(`${originRow.name} moved to ${targetLabel}.`);
+            patchItem.mutate({ id: originRow.id, patch }, { onError: onMutationError });
+          };
+          return { originRow, store: found.store, move };
+        })();
+
+  const moveItemActions =
+    moveItem === undefined
+      ? []
+      : ([
+          ...data.categories
+            .filter((c) => moveItem.store.items.some((item) => item.categoryId === c.id))
+            .map((c) => ({
+              label: `${c.icon ?? ''} ${c.name}`.trim(),
+              disabled: moveItem.originRow.categoryId === c.id,
+              onSelect: () =>
+                moveItem.move(
+                  { categoryId: c.id, sortOrder: moveItem.store.items.length + 1 },
+                  c.name,
+                ),
+            })),
+          {
+            label: 'Uncategorized',
+            disabled: moveItem.originRow.categoryId === null,
+            onSelect: () =>
+              moveItem.move(
+                { categoryId: null, sortOrder: moveItem.store.items.length + 1 },
+                'Uncategorized',
+              ),
+          },
+          ...data.stores
+            .filter((s) => s.status === 'active' && s.id !== moveItem.store.id)
+            .map((s) => ({
+              label: `Move to ${s.iconRef ?? '🏬'} ${s.name}`,
+              onSelect: () => moveItem.move({ storeId: s.id }, s.name),
+            })),
+        ] as const);
+
   return (
     <div className="p-4">
       <header className="flex items-center justify-between">
@@ -338,6 +420,7 @@ export function Home(): React.JSX.Element {
                 onArchive={(storeId) => doneStore.mutate(storeId, { onError: onMutationError })}
                 onStoreMenu={(storeId) => setSheet({ kind: 'store-menu', storeId })}
                 pending={doneStore.isPending && doneStore.variables === store.id}
+                drag={drag}
               />
             ))}
           </div>
@@ -484,11 +567,22 @@ export function Home(): React.JSX.Element {
         title={sheetItem?.name ?? 'Item'}
         actions={[
           {
+            label: 'Move to…',
+            onSelect: () => setSheet({ kind: 'move-item', itemId: sheet?.itemId }),
+          },
+          {
             label: 'Remove from list…',
             destructive: true,
             onSelect: () => setSheet({ kind: 'delete-item', itemId: sheet?.itemId }),
           },
         ]}
+      />
+
+      <MenuSheet
+        open={sheet?.kind === 'move-item' && moveItem !== undefined}
+        onClose={() => setSheet(null)}
+        title={moveItem === undefined ? 'Move' : `Move ${moveItem.originRow.name}`}
+        actions={[...moveItemActions]}
       />
 
       <ConfirmSheet
@@ -548,6 +642,30 @@ export function Home(): React.JSX.Element {
           });
         }}
       />
+
+      {drag.dragging !== null && (
+        // The drag ghost: a fixed chip at the pointer (§8.10 has no deck
+        // entry — it shows the row's own name/qty, aria-hidden because the
+        // live region below carries the state). Positioned by the hook via
+        // ghostRef; the inline transform is only the initial spot.
+        <div
+          ref={drag.ghostRef}
+          aria-hidden="true"
+          className="pointer-events-none fixed left-0 top-0 z-50"
+          style={{ transform: `translate(${drag.dragging.x}px, ${drag.dragging.y}px)` }}
+        >
+          <div className="-translate-x-1/2 -translate-y-1/2 whitespace-nowrap rounded-chip border border-accent bg-surface px-3 py-2 text-item font-medium shadow-lg">
+            {drag.dragging.item.name}
+            {qtyText(drag.dragging.item) !== '' && (
+              <span className="ml-2 text-muted">{qtyText(drag.dragging.item)}</span>
+            )}
+          </div>
+        </div>
+      )}
+
+      <p aria-live="polite" role="status" className="sr-only">
+        {drag.live}
+      </p>
 
       {undo !== null && (
         <UndoToast

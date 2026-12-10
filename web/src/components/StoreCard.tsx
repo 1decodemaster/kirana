@@ -2,6 +2,7 @@ import { ChevronDown, ChevronRight, MoreHorizontal } from 'lucide-react';
 import type { CategoryDto, StoreDto } from '@kirana/shared';
 import { ItemRow } from './ItemRow';
 import { groupShopSections, type ShopSection } from '../lib/shopGroups';
+import type { ItemDragController } from '../lib/useItemDrag';
 import { cn } from '../lib/utils';
 
 export interface StoreCardProps {
@@ -16,6 +17,9 @@ export interface StoreCardProps {
   readonly onArchive: (storeId: string) => void;
   readonly onStoreMenu: (storeId: string) => void;
   readonly pending?: boolean;
+  /** Long-press drag-move wiring (ADR-0008): the card is a cross-store drop
+   *  target and its rows are drag origins. */
+  readonly drag?: ItemDragController;
 }
 
 export function StoreCard({
@@ -30,6 +34,7 @@ export function StoreCard({
   onArchive,
   onStoreMenu,
   pending = false,
+  drag,
 }: StoreCardProps): React.JSX.Element {
   const { total, bought } = store.counts;
   const active = total - bought;
@@ -39,6 +44,11 @@ export function StoreCard({
   return (
     <section
       aria-label={store.name}
+      // Cross-store drop target: the header and footer areas (and any empty
+      // card) belong to the store; the category sections nested inside are
+      // their own, nearer targets (lib/itemDrag.ts resolves nearest-first).
+      data-dnd="store"
+      data-dnd-store={store.id}
       className={cn(
         'rounded-card border border-border bg-surface',
         pending && 'opacity-60',
@@ -97,7 +107,16 @@ export function StoreCard({
             <p className="px-3 py-4 text-muted">Nothing to buy here. Tap + to add an item.</p>
           ) : (
             groupShopSections(store.items, categoriesById).map((group: ShopSection, gi) => (
-              <div key={group.category?.id ?? `none-${gi}`}>
+              <div
+                key={group.category?.id ?? `none-${gi}`}
+                // Intra-store drop target: dropping anywhere in this section
+                // (header, rows, gaps) moves the dragged row to this
+                // category. The uncategorized group has no header but is a
+                // target like any other ('' → null).
+                data-dnd="category"
+                data-dnd-store={store.id}
+                data-dnd-category={group.categoryId ?? ''}
+              >
                 {group.category !== undefined && (
                   <h3
                     className="mt-2 flex items-center gap-2 border-l-4 px-3 py-1 text-tab font-semibold uppercase tracking-wide text-muted"
@@ -115,6 +134,17 @@ export function StoreCard({
                       categoryName={item.categoryId === null ? undefined : categoriesById.get(item.categoryId)?.name}
                       onToggle={onToggleItem}
                       onMenu={onItemMenu}
+                      drag={
+                        drag === undefined
+                          ? undefined
+                          : {
+                              dragging: drag.dragging?.item.id === item.id,
+                              onPointerDown: (event) =>
+                                drag.beginPotentialDrag({ storeId: store.id, item }, event),
+                              consumeDragClick: drag.consumeDragClick,
+                              isDragActive: drag.isDragActive,
+                            }
+                      }
                     />
                   ))}
                 </ul>

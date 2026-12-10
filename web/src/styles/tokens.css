@@ -85,6 +85,15 @@ body {
   --color-bought: #9ca3af;
 }
 
+/* Board drag-move drop target (post-1.0 batch, ADR-0008): the hook sets
+   data-dnd-hover on the zone under the pointer during a drag. Token-driven,
+   no motion — reduced-motion users see the same static highlight. */
+[data-dnd-hover] {
+  outline: 2px solid var(--color-accent);
+  outline-offset: -2px;
+  background-color: color-mix(in srgb, var(--color-accent) 8%, transparent);
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

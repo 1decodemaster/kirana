@@ -3,29 +3,56 @@ import type { ListItemDto } from '@kirana/shared';
 import { itemAriaLabel, qtyText } from '../lib/format';
 import { cn } from '../lib/utils';
 
+export interface ItemRowDrag {
+  /** This row is the one being dragged (dimmed; the ghost follows the pointer). */
+  readonly dragging: boolean;
+  /** Pointer-down on the row → the controller starts its hold timer. */
+  readonly onPointerDown: (event: React.PointerEvent<HTMLButtonElement>) => void;
+  /** Swallow the click that follows an activated drag (no toggle). */
+  readonly consumeDragClick: () => boolean;
+  /** A drag is live (suppresses the long-press context menu). */
+  readonly isDragActive: () => boolean;
+}
+
 interface ItemRowProps {
   readonly item: ListItemDto;
   readonly categoryName: string | undefined;
   readonly onToggle: (item: ListItemDto) => void;
   readonly onMenu: (item: ListItemDto) => void;
+  /** Long-press drag-move wiring (post-1.0 batch, ADR-0008); absent where
+   *  moves are not offered (Shop Mode rows are not movable). */
+  readonly drag?: ItemRowDrag;
 }
 
 /** §8.8: real checkbox button with aria-checked, icon + strikethrough for the
- *  checked state, 44px targets, visible focus. */
-export function ItemRow({ item, categoryName, onToggle, onMenu }: ItemRowProps): React.JSX.Element {
+ *  checked state, 44px targets, visible focus. The row body doubles as the
+ *  drag origin: a ~350ms hold picks the row up, a tap still toggles. */
+export function ItemRow({ item, categoryName, onToggle, onMenu, drag }: ItemRowProps): React.JSX.Element {
   const bought = item.status === 'bought';
   return (
-    <li className="flex items-center gap-1 pr-1">
+    <li className={cn('flex items-center gap-1 pr-1', drag !== undefined && 'select-none')}>
       <button
         type="button"
         role="checkbox"
         aria-checked={bought}
         aria-label={itemAriaLabel(item, categoryName)}
-        onClick={() => onToggle(item)}
+        onPointerDown={drag?.onPointerDown}
+        onContextMenu={(event) => {
+          // Android's long-press menu (and iOS's callout) would fight the
+          // drag gesture; suppress it only while a drag is live.
+          if (drag?.isDragActive() === true) event.preventDefault();
+        }}
+        onClick={() => {
+          // A drop that ends on this row fires a click; it must not also
+          // toggle the checkbox.
+          if (drag?.consumeDragClick() === true) return;
+          onToggle(item);
+        }}
         className={cn(
           'flex min-h-11 flex-1 items-center gap-3 rounded-chip px-2 text-left',
           'focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-accent',
           'hover:bg-bg',
+          drag?.dragging === true && 'opacity-40',
         )}
       >
         <span
