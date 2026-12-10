@@ -51,3 +51,24 @@ documented in the phase log — no root package.json change was made (that
 file is contract territory).
 Blocking: no
 Status: accepted (same-operator note; lane C review at T-P5-05)
+
+## R-016 — Platform: eslint ignores miss nested playwright-report/test-results
+From: lane B (drag-UI gate rounds)
+Needed by: any `pnpm verify` that overlaps a Playwright HTML-report generation
+Ask: the root `eslint.config.js` ignores use `playwright-report/**` and
+`test-results/**`, which resolve relative to the repo root — so
+`e2e/playwright-report/**` (the CI-mode Playwright run generates it: the
+HTML reporter turns on when `process.env.CI` is set) and `e2e/test-results/**`
+are NOT ignored, and `pnpm --filter @kirana/e2e lint` fails with thousands of
+errors on the generated JS. Reproduced locally when a CI=true env leaked into
+an e2e run (removed the artifact; verify green again). The CI e2e job always
+uploads `e2e/playwright-report/`, so if the verify and e2e jobs run in
+parallel the same race can flake CI's lint step. Suggested fix:
+`**/playwright-report/**` and `**/test-results/**` in the root ignores (or
+per-workspace ignore entries).
+Blocking: no — the local artifact is REMOVED and verify is green; `.gitignore`
+already keeps `playwright-report/` out of the repo (no `.gitignore` change exists
+or is needed — the ESLINT ignore gap is the ask itself), but nothing prevents a
+CI=true run from regenerating the report and failing e2e lint until lane C fixes
+the root config. The race needs CI=true locally or parallel-job timing in CI.
+Status: open

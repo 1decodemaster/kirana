@@ -29,6 +29,15 @@ for v1 (PRD §1.5). Do not implement ahead — write it here instead (AGENTS.md 
 
 ## Older / noticed-while-working
 
+- [post-1.0] Move-to-sheet category scope (drag-UI gate Q1, owner
+  2026-12-10): KEEP the reachability mirror — the sheet offers the
+  categories present in the row's own store + Uncategorized + the other
+  active stores, matching the drag drop-zones. Consequence: moving a row
+  to a household category that has no rows in that store has no direct UI
+  path (workaround: the add-sheet's category chips re-categorize an
+  ACTIVE row via add-merge). If the family hits it, listing all household
+  categories in the sheet is a one-line filter removal (Home.tsx
+  moveItemActions).
 - [post-1.0] Board drag-move lands rows at the END of the target category
   group, not at an exact insertion point: `listItemDto` carries no
   `sortOrder`, so the client cannot compute the §6.8 float midpoint between

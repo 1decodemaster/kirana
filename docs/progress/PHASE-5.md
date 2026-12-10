@@ -628,3 +628,97 @@ already made — do not re-litigate; cite ADR-0008 (incl. Amendments):
 - **Item 2 after lane B:** Shop Mode de-restriction (§8.5 deviation ADR
   first — peek ahead + not-purchasable escape; the old [P1.5?] BACKLOG peek
   item is superseded by the owner-requested entry at BACKLOG top).
+
+## 2026-12-09 — lane B — post-1.0 batch item 1: drag UI (ADR-0008)
+Built:      Long-press drag-move on Home: rows pick up after a 350ms hold
+            (scroll/tap stay intact: 10px slop cancels drag-start), drop
+            targets are category sections and sibling store cards
+            (nearest-zone hit-test on data-dnd attrs, highlighted via
+            data-dnd-hover), viewport-edge auto-scroll spans the fold,
+            ghost chip + polite live region. The drop PATCHes
+            {storeId, categoryId, sortOrder} through the existing
+            usePatchListItem; the optimistic cache (applyListItemPatch)
+            mirrors the server's move branch exactly — landing-status
+            merge eligibility, mergeAddIntoRow delegation with the same
+            confined cast, survivor keeps id/position, source removed,
+            counts on both stores, group-end insertion. storeId == current
+            falls through to intra-store (retry convergence). "Move to…"
+            menu = the keyboard-operable equivalent (categories present in
+            the row's store + Uncategorized + other active stores). No
+            confirm/undo on merge-drops (owner Q1, silent). Gate round 1
+            resolved 2026-12-10 (e2945c6): F1 time-boxed the post-drop
+            click suppression (the sticky flag stranded after every drag
+            under the documentElement capture and ate the next keyboard
+            activation), F2 added the slop-cancel e2e, N1 gated the drop
+            zones on active stores. Gate round 2 (2224fb8): the time box
+            alone swallowed real taps within 500ms of a drop — a fresh
+            pointerdown now closes the prior window (canary verified
+            failing on e2945c6 before the fix). R-016 filed: the root
+            eslint ignores miss nested playwright-report/test-results
+            (lane C; artifact removed, verify green).
+Tests:      pnpm verify green (488 unit: shared 108, db 45, web 95 incl.
+            +29 new — itemDrag zone/patch logic + cache move paths;
+            server 240). Full e2e 160 green = 142 baseline + move-item
+            9 tests x 2 viewports (intra-store drag + highlight
+            assertion, cross-store onto card keeps category, cross-store
+            onto category sets it, silent merge qty-sums with no dialog,
+            no-op drop byte-identical + the F1 keyboard regression,
+            slop-cancel (F2), tap-window canary (gate round 2), 
+            keyboard-only menu path category→store, SSE two-context
+            follow). N2 mapping (gate): the feat commit's "8 tests x 2"
+            claim was 7 at that commit — the 8th (slop-cancel) landed
+            with gate fix e2945c6, the 9th (tap-window canary) with
+            2224fb8. clear-bought spec's toast locator scoped — Home now
+            carries two role=status regions (UndoToast + the drag live
+            region).
+Decisions:  (1) Drop positioning = END of the target category group, not a
+            §6.8 midpoint: listItemDto carries no sortOrder, so the client
+            cannot compute midpoints. Cross-store drops omit sortOrder
+            (server end-of-store default, decision 4); intra-store category
+            moves send best-effort items.length+1 (worst case: elsewhere in
+            the SAME category — never the wrong store/category). Contract
+            v1.6 addition filed in BACKLOG. (2) Keyboard path = "Move to…"
+            menu, not Space-grab/arrows-on-row: the row body is the §8.8
+            checkbox which owns Space/Enter, so a grab gesture cannot hang
+            off the row; BACKLOG records the alternative (separate grab
+            key). (3) Pointer capture on documentElement at ACTIVATION, not
+            at press: a plain tap keeps its click; a refetch re-keying the
+            row mid-drag cannot strand the pointerup (the row can move to
+            another store's card); a release outside the window resolves at
+            the exit point instead of the next click's position.
+            (4) The move sheet lists only the categories present in the
+            row's own store (+ Uncategorized + stores) — mirrors drag
+            reachability and keeps the sheet short; store+category change
+            is two menu steps. Gate Q1 (owner, 2026-12-10) confirmed the
+            mirror: a move to a category absent from the store has no
+            direct UI path (add-merge workaround) — BACKLOG.
+Deviations: None vs ADR-0008. The handoff's "float midpoint" positioning
+            is not implementable without a contract change (Decisions 1) —
+            the handoff's own drop-target spec (category headers + store
+            cards, not rows) already implied group-end drops; BACKLOG +
+            commit message flag the gap.
+Learned:    (a) e2e drag tests must keep the pointer out of the
+            controller's auto-scroll band (~56px viewport edge) or the drop
+            chases scrolling content — dragRowTo now scrolls the target
+            zone's top into the safe area, clamps the drop point, and fails
+            loudly when the endpoints cannot both fit. (b) Playwright
+            positional file filters misbehaved without --project in this
+            setup (they matched the whole suite); always pass --project.
+            (c) role=status is a suite-wide locator namespace: adding a
+            second status region to Home broke clear-bought's toast
+            locator — scope by content when a screen grows one. (d) Gate
+            F1: state that spans a gesture boundary (a "was dragging" flag)
+            strands when the platform retargets the trailing click —
+            time-box suppressions and give cancel/suppression lifecycles
+            their own tests (the suite had zero coverage of slop-cancel).
+            Round 2's lesson: a remedy must cover BOTH lifecycle ends —
+            the time box alone traded an unbounded keyboard hole for a
+            bounded tap hole; scoping the window to "the drag's own
+            pointer sequence" (a fresh pointerdown closes it) is what
+            makes both canaries hold.
+Next:       Owner: PR + merge of `feat/board-move-ui` (67e24c0 + 60c82a7
+            + e2945c6 + 2224fb8 + this session-close; gate range
+            cac8575..2224fb8 CLEARED — round 3 APPROVE, reports in
+            .review/resolved/). Then batch item 2: Shop Mode
+            de-restriction — §8.5 deviation ADR first (peek-ahead +
+            not-purchasable escape; BACKLOG top).
