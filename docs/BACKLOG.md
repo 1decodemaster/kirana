@@ -29,6 +29,30 @@ for v1 (PRD §1.5). Do not implement ahead — write it here instead (AGENTS.md 
 
 ## Older / noticed-while-working
 
+- [post-1.0] Move-to-sheet category scope (drag-UI gate Q1, owner
+  2026-12-10): KEEP the reachability mirror — the sheet offers the
+  categories present in the row's own store + Uncategorized + the other
+  active stores, matching the drag drop-zones. Consequence: moving a row
+  to a household category that has no rows in that store has no direct UI
+  path (workaround: the add-sheet's category chips re-categorize an
+  ACTIVE row via add-merge). If the family hits it, listing all household
+  categories in the sheet is a one-line filter removal (Home.tsx
+  moveItemActions).
+- [post-1.0] Board drag-move lands rows at the END of the target category
+  group, not at an exact insertion point: `listItemDto` carries no
+  `sortOrder`, so the client cannot compute the §6.8 float midpoint between
+  neighbours. Cross-store drops omit `sortOrder` (the server's end-of-store
+  default, ADR-0008 decision 4); intra-store category moves send a
+  best-effort `items.length + 1` (worst case: elsewhere in the SAME
+  category). Exact drop positioning needs `sortOrder` on the dto — a
+  contract v1.6 addition (`contract:` PR + ADR), worth it only if the
+  family asks for between-rows drops.
+- [post-1.0] Keyboard grab-and-arrows for board moves is not built: the row
+  body is the §8.8 checkbox, which owns Space/Enter, so a grab gesture
+  cannot hang off the row itself. The "Move to…" menu is the shipped
+  keyboard-equivalent path (BACKLOG top: "move must be operable without
+  drag"). In-place keyboard reordering would need a separate grab key or
+  handle — decide with the owner if the menu path proves insufficient.
 - [post-1.0] Pre-existing intra-store reopen duplicate: `PATCH
   {status:'active'}` on a bought row in a store that already has an active
   row for the same item mints a second active row (patchListItem never

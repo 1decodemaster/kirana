@@ -24,7 +24,9 @@ test('G1.4: clear-bought removes bought rows and undo restores them exactly', as
 
   // Rows vanish, counter drops (optimistic), toast offers undo (§6.7).
   await expect(card.getByText('3 to buy')).toBeVisible();
-  const toast = page.getByRole('status');
+  // Home carries two status regions (the toast and the drag-move live
+  // region) — scope to the toast by its deck copy.
+  const toast = page.getByRole('status').filter({ hasText: 'Cleared' });
   await expect(toast).toContainText('Cleared 2 items');
   await expect(card.locator('[role="checkbox"][aria-checked="true"]')).toHaveCount(0);
 
@@ -55,7 +57,8 @@ test('G1.4: undo expires after 5s and the clear stands', async ({ page, request 
   const boughtIds = costco?.items.filter((i) => i.status === 'bought').map((i) => i.id) ?? [];
 
   await card.getByRole('button', { name: /Clear bought/ }).click();
-  const toast = page.getByRole('status');
+  // Scoped: Home carries two status regions (toast + drag-move live region).
+  const toast = page.getByRole('status').filter({ hasText: 'Cleared' });
   await expect(toast).toContainText('Cleared 2 items');
 
   // Wait out the 5s window without undoing.

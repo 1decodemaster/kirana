@@ -104,6 +104,25 @@ export function removeMergeArtifacts(): void {
   }
 }
 
+/** Remove the board drag-move spec's artifacts: every catalog item named
+ *  `Move Test …` (the spec's rows, anchors and merge fixtures) and all the
+ *  list rows / stats referencing them. */
+export function removeMoveArtifacts(): void {
+  const db = openDatabase(DB_FILE);
+  try {
+    db.transaction(() => {
+      const items = db
+        .prepare("SELECT id FROM items WHERE name LIKE 'Move Test %'")
+        .all() as Array<{ id: string }>;
+      if (items.length > 0) {
+        deleteItemsByIds(db, items.map((i) => i.id));
+      }
+    })();
+  } finally {
+    db.close();
+  }
+}
+
 /** Live catalog item count (soft-deletes excluded). */
 export function catalogItemCount(): number {
   const db = openDatabase(DB_FILE);
