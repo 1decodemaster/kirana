@@ -223,7 +223,7 @@ export const patchListItemRequestSchema = z.object({
    * the target store applies the ADR-0007 merge — the response then
    * carries the surviving row (its id may differ from the path id). The
    * target must exist in the household (else 404) and be 'active' (else
-   * 403); unknown/moved-away source rows 404 as always. */
+   * 403); unknown or merged-away source rows 404 as always. */
   storeId: uuidSchema.optional(),
 });
 export const deleteListItemResponseSchema = z.object({ undoToken: z.string() });
