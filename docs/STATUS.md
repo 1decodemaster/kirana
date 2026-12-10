@@ -28,9 +28,9 @@ owner-requested fixes batch, then P6 (§13).
 
 ## In progress
 - Awaiting owner: LXC rebuild + device re-check (see Latest changes).
-- Reviewer gate: open findings 0 · waivers none · last reviewed range
-  986d3ca..90b5fbe (scaffold dry-run, round 2 APPROVE; reports in
-  .review/resolved/). PR `chore/reviewer-gate` awaits owner merge.
+- Reviewer gate: 0 open · waivers none · last reviewed 90b5fbe..e19b46d
+  (contract v1.5 APPROVE round 2; reports .review/resolved/). PRs await
+  merge: chore/reviewer-gate; contract: item-move (ADR-0008, Q1 pending).
 
 ## Blocked
 - none.
@@ -43,9 +43,9 @@ owner-requested fixes batch, then P6 (§13).
 
 ## Next
 - Post-1.0 fixes/upgrades batch (owner-requested 2026-12-09, first priority
-  after device re-check): (1) long-press drag item-move across categories +
-  stores — contract change + ADR; (2) Shop Mode de-restriction — §8.5
-  deviation + ADR. Scope + lane mapping: docs/BACKLOG.md top section.
+  after device re-check): (1) drag item-move — contract v1.5 + ADR-0008
+  PR'd, lane A/B follow merge (Q1 pending owner); (2) Shop Mode
+  de-restriction — §8.5 deviation + ADR. Scope: docs/BACKLOG.md top.
 - P6 — Intelligence (§13), five independent increments, only after the
   device re-check. Nothing in P0–P5 calls an LLM; FEATURE_LLM stays off.
 

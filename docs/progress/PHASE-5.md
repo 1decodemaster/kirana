@@ -489,3 +489,46 @@ Next:       Owner: review + merge the `chore/reviewer-gate` PR; then open
             drag item-move needs the `contract:` PR first). The next
             checkpoint's review range starts at 90b5fbe — the resolution
             commit rides in it.
+
+## 2026-12-09 — lane A — post-1.0 batch item 1: contract v1.5 (ADR-0008)
+Built:      `contract:` PR content: ADR-0008 — optional `storeId` on
+            PATCH /list-items/:id (contract #13 amended; v1.4 → v1.5; no
+            response-shape / migration / schema-hash / error-code changes);
+            simple cross-store move = row update + two store-scoped
+            change_log events (old delete / new update) composing with the
+            §7.5 consumer rule and the changedStoreIdsSince delta self-heal;
+            merge path inherits ADR-0007's rules verbatim (incoming = the
+            source row; request-explicit fields override), source
+            hard-deleted, one transaction, response carries the surviving
+            row; done/archived targets → 403 (INV-9); the offline replay
+            policy already converges retried moves. Schema + first-ever
+            patch-schema tests (4) + openapi regen (summary +
+            documentedErrors) + INV-9 add-path laxness filed in BACKLOG.
+            Schema+docs only — the lane-A server branch and lane-B drag UI
+            follow the merge (§4.1).
+Tests:      pnpm verify green ×2 (437 → 441: shared 108 incl. 4 new, db 45,
+            web 66, server 222); contracts:check green. Gate: round 1
+            REQUEST_CHANGES (F1 STATUS line, F2 retry story, Q1/Q2
+            decision-needed, N1 commit type) → fixes in e19b46d + reword
+            d676de4 → round 2 APPROVE 0/0/0/0. Reports:
+            .review/resolved/2026-12-09_88d450b.md + _e19b46d.md.
+Decisions:  Merge path = ADR-0007 add-merge with the source row as
+            incoming (consistent, no new concepts). Q2 pinned: explicit-null
+            categoryId clears (matches listItems.ts), absent carries. Q1
+            (merge hard-delete: §8.1 confirm/undo vs silent-merge precedent)
+            recorded as DECISION NEEDED in the ADR; default-if-unanswered =
+            silent merge (§21); owner answer outstanding via the PR — lane B
+            blocked on the gesture's undo affordance until then.
+Deviations: None. (ADR-0008 stays Proposed until the PR merges — §4.4
+            acceptance = merge.)
+Learned:    The gate caught real doc drift again (the STATUS version line;
+            the retry-story overgeneralization — both facts the worker
+            believed). Rewording an unpushed commit to fix the commit type
+            is clean (`git diff old..new` empty) but orphans the shas review
+            reports cite — record the mapping in the resolution log.
+Next:       Owner: answer ADR-0008 Q1; merge the gate PR then the contract
+            PR. Then the lane-A card — patchListItem move branch — carrying
+            the round-2 residual observations: simple-move retry asserts
+            converged-not-dropped; `storeId == current` exempt from the
+            decision-2 status check; merge-path × request-explicit qty/unit
+            pinned in tests.
