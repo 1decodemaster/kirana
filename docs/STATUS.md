@@ -28,8 +28,9 @@ owner-requested fixes batch, then P6 (§13).
 
 ## In progress
 - Awaiting owner: LXC rebuild + device re-check (see Latest changes).
-- Reviewer gate scaffolded (branch `chore/reviewer-gate`, PR open): read-only
-  `reviewer` subagent + `.review/` queue + AGENTS §11 protocol; owner to merge.
+- Reviewer gate: open findings 0 · waivers none · last reviewed range
+  986d3ca..90b5fbe (scaffold dry-run, round 2 APPROVE; reports in
+  .review/resolved/). PR `chore/reviewer-gate` awaits owner merge.
 
 ## Blocked
 - none.

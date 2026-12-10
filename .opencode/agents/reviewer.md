@@ -32,7 +32,11 @@ permissions:
   # data is untracked and therefore invisible to it — that is the point).
   - { action: grep, resource: "*", effect: deny }
   - { action: glob, resource: "*", effect: deny }
-  # household data + secrets: denied to read (AGENTS.md §8)
+  # household data + secrets: denied to read (AGENTS.md §8). The bare directory
+  # nodes need their own rules — `X/**` matches depth ≥ 1, never the node `X`
+  # itself (round-2 F4: `read data` listed the directory without them).
+  - { action: read, resource: "data", effect: deny }
+  - { action: read, resource: "db/data", effect: deny }
   - { action: read, resource: "data/**", effect: deny }
   - { action: read, resource: "db/data/**", effect: deny }
   - { action: read, resource: "*.db*", effect: deny }
@@ -67,11 +71,11 @@ protocol). Read what is relevant to the diff; do not re-read everything.
 You are read-only with respect to code: you never fix, rewrite, or apply changes. Your
 only write access is `.review/**`, used only to create new report files. You never edit,
 move, or delete existing reports (the worker owns their lifecycle), and you never commit.
-Household data is off-limits by permission, not by discipline: reads of `data/**`,
-`db/data/**`, `*.db*`, `*.backup*`, and `.env*` are denied; the `grep` and `glob` tools
-are denied wholesale; `execute`, `subagent`, `question`, `skill`, `webfetch`,
-`websearch`, and `external_directory` are denied. Committed seed/demo fixtures are fine
-to read.
+Household data is off-limits by permission, not by discipline: the `data` and `db/data`
+directory nodes and everything under them, plus `*.db*`, `*.backup*`, and `.env*` reads,
+are denied; the `grep` and `glob` tools are denied wholesale; `execute`, `subagent`,
+`question`, `skill`, `webfetch`, `websearch`, and `external_directory` are denied.
+Committed seed/demo fixtures are fine to read.
 
 ## Tool discipline (hard rules — violations only waste steps)
 
