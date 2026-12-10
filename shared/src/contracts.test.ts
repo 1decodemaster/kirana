@@ -8,6 +8,7 @@ import {
   errorResponseSchema,
   healthResponseSchema,
   importRowDtoSchema,
+  patchListItemRequestSchema,
   updateHouseholdRequestSchema,
 } from './contracts.js';
 import { normalizeName } from './normalize.js';
@@ -75,6 +76,25 @@ describe('addListItemRequestSchema (PRD §7.4)', () => {
   it('rejects non-positive quantities (INV-3)', () => {
     expect(addListItemRequestSchema.safeParse({ ...base, name: 'milk', qtyValue: 0 }).success).toBe(false);
     expect(addListItemRequestSchema.safeParse({ ...base, name: 'milk', qtyValue: -2 }).success).toBe(false);
+  });
+});
+
+describe('patchListItemRequestSchema — storeId move (ADR-0008)', () => {
+  it('accepts storeId alongside the existing patch fields', () => {
+    const req = { storeId: V7, categoryId: V7, sortOrder: 3 };
+    expect(patchListItemRequestSchema.parse(req)).toEqual(req);
+  });
+
+  it('keeps every field optional (empty patch still valid)', () => {
+    expect(patchListItemRequestSchema.parse({})).toEqual({});
+  });
+
+  it('rejects a non-uuid storeId', () => {
+    expect(patchListItemRequestSchema.safeParse({ storeId: 'not-a-uuid' }).success).toBe(false);
+  });
+
+  it('rejects a null storeId (a move targets a uuid, or no move)', () => {
+    expect(patchListItemRequestSchema.safeParse({ storeId: null }).success).toBe(false);
   });
 });
 

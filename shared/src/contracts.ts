@@ -218,6 +218,13 @@ export const patchListItemRequestSchema = z.object({
   note: noteSchema.nullable().optional(),
   status: listStatusSchema.optional(),
   sortOrder: z.number().optional(),
+  /** Move the row to another store in the household (ADR-0008, contract
+   * #13 amended). Landing on an existing active row for the same item in
+   * the target store applies the ADR-0007 merge — the response then
+   * carries the surviving row (its id may differ from the path id). The
+   * target must exist in the household (else 404) and be 'active' (else
+   * 403); unknown/moved-away source rows 404 as always. */
+  storeId: uuidSchema.optional(),
 });
 export const deleteListItemResponseSchema = z.object({ undoToken: z.string() });
 export const bulkCheckRequestSchema = z.object({
