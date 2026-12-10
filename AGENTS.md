@@ -217,7 +217,7 @@ Then open **only** the files you intend to change or test.
 ### End of session (mandatory, even if unfinished)
 
 **Review gate first:** if commits exist since the last reviewed range, delegate the
-`reviewer` subagent with the range (`<base>..<head`), head short-sha, today's date, and
+`reviewer` subagent with the range (`<base>..<head>`), head short-sha, today's date, and
 the task-card id — its shell is read-only git, so supply metadata upfront. Process the
 verdict per `.review/README.md` (MUST-FIX blocks the merge; SHOULD-FIX waivers need the
 owner), and commit the report files with — or immediately after — the checkpoint commit.

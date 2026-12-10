@@ -431,26 +431,51 @@ Built:      Read-only `reviewer` subagent (.opencode/agents/reviewer.md,
             protocol: severity policy, move-only lifecycle, checkpoint
             delegation with range metadata); AGENTS §11 wired — gate sweep
             at session start, review checkpoint before the log/STATUS writes.
-            Reviewer is permission-locked: no code edits, shell = read-only
-            git, reads of data/**, db/data/**, *.db denied (household data,
-            §8). Its checklist carries the §13 rejection list (contract+ADR,
-            lanes, Zod boundaries, copy deck, 44px, data ethics) as review
-            criteria. Adapted from Recall's arrangement — process only,
-            nothing project-specific copied. Owner-requested.
-Tests:      pnpm verify green before the commit (437 unit/integration); no
-            application code touched — docs/config only.
+            Adapted from Recall's arrangement — process only, nothing
+            project-specific copied. Owner-requested. First live run (the
+            review of this scaffold itself, report
+            .review/open/2026-12-09_fce2e10.md) found 2 MUST-FIX in the
+            initial permission set: grep/glob left default-allow (the grep
+            tool's permission resource is the regex, not the search path, so
+            no path rule can deny it) and shell redirects / `--no-index`
+            escaping the allowlist — both proven by probes run from inside
+            the scaffold's own config. Fixed on this branch: grep/glob denied
+            wholesale (search restored via `git grep` — tracked files only,
+            and household data was verified never committed), argument-level
+            denies for redirects/`--no-index`/`--output`/`--ext-diff`/
+            `--untracked`, plus read/execute/subagent/question/skill/
+            webfetch/websearch/external_directory denials. Claims now match
+            probe-demonstrated strength; residual risk (e.g. a textconv
+            driver in the trusted repo's own git config) is named in
+            reviewer.md.
+Tests:      pnpm verify green (437 unit/integration — the repo baseline; the
+            scaffold is docs/config, which verify does not exercise).
+            Launch smoke test: "reviewer agent OK" (config hot-reload +
+            pinned endpoint answering). Round-1 review: REQUEST_CHANGES
+            (2 MUST-FIX, 1 SHOULD-FIX, 2 NIT), empirical probes; round-2
+            re-delegation with deny re-probes pending — protocol allows one.
 Decisions:  Reviewer model pinned to the same local GLM endpoint Recall uses
-            (deeper than the worker; local-only per §8). Waiver channel =
-            ignored/ file (waived-by: owner) + STATUS note; no separate
-            STATUS section yet. `review-status` script deferred — the
-            STATUS review-gate line starts at the first gate run.
+            (deeper than the worker; local-only per §8). grep→git-grep
+            trade-off: deny the grep tool wholesale because its permission
+            resource cannot be path-scoped; search over tracked files is the
+            audit surface anyway (§8.5 decides — household data never
+            committed, verified `git log --all` over data/, db/data/, *.db,
+            .env*: only .env.example ever tracked). Glob denied wholesale for
+            the same reason; discovery goes through read-on-directory. N2:
+            severity/lifecycle policy single-sourced to .review/README.md;
+            reviewer.md keeps classification only. `review-status` script
+            deferred — review sequence lives in the STATUS review-gate line,
+            which this gate run seeds.
 Deviations: None. (AGENTS §11 amended as part of the scaffold — owner
             requested the review-gate adoption.)
-Learned:    OpenCode agent files accept `permissions` frontmatter (ordered,
-            last-match-wins; opencode.ai/docs/agents) — the reviewer's
-            read-only guarantee is config, not prompt discipline. Verify
-            config keys against the V2 docs before copying another project's
-            setup.
-Next:       Owner: review + merge the `chore/reviewer-gate` PR; then open the
+Learned:    Permissions enforce only what they name: unnamed actions stay
+            default-allow, and the shell scanner extracts subcommands while
+            redirect targets escape allowlist matching. The grep tool's
+            permission resource is the requested regex, not the search path.
+            Doc-reading alone did not catch these — the reviewer's empirical
+            probes did. A "config, not prompt discipline" claim needs
+            probe-level evidence before it is written down.
+Next:       Process the round-2 verdict (reports land in .review/); owner
+            reviews + merges the `chore/reviewer-gate` PR; then open the
             first task card of the post-1.0 batch (BACKLOG top section —
             drag item-move needs the `contract:` PR first).
