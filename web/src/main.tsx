@@ -66,6 +66,19 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator) {
   });
 }
 
+// Brand splash (owner request, 2026-12-10): the static overlay in index.html
+// covers the pre-JS paint on every full load; fade it out shortly after the
+// bundle runs so a refresh always shows the brand without ever blocking the
+// app (SPA route changes never re-show it — the node is gone after removal).
+// The inline fallback in index.html clears it if this bundle never mounts.
+const splashEl = document.getElementById('splash');
+if (splashEl !== null) {
+  window.setTimeout(() => {
+    splashEl.setAttribute('data-hiding', 'true');
+    window.setTimeout(() => splashEl.remove(), 250);
+  }, 550);
+}
+
 const rootEl = document.getElementById('root');
 if (rootEl === null) {
   throw new Error('#root element missing from index.html');

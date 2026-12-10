@@ -2,15 +2,68 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#4f46e5" />
     <link rel="manifest" href="/manifest.webmanifest" />
-    <link rel="icon" href="/icons/icon-192.png" type="image/png" />
+    <link rel="icon" href="/icons/icon-32.png" type="image/png" sizes="32x32" />
+    <link rel="icon" href="/icons/icon-192.png" type="image/png" sizes="192x192" />
     <link rel="apple-touch-icon" href="/icons/icon-192.png" />
     <title>Kirana</title>
+    <style>
+      /* Brand splash (owner request, 2026-12-10): a static overlay so a
+         refresh shows the brand from the first paint — no white flash
+         before the bundle loads. main.tsx fades + removes it once the tree
+         mounts; the inline fallback at the bottom of <body> removes it if
+         this bundle never runs. Background = the brand artwork's corner
+         color (web/public/brand). */
+      #splash {
+        position: fixed;
+        inset: 0;
+        z-index: 9999;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: #0b101c;
+        opacity: 1;
+        transition: opacity 180ms ease-out;
+        /* A decorative curtain must never intercept input: while it blocks
+           pointer events, the first click/tap of a session is delayed or
+           eaten, and an automated click's actionability loop can scroll
+           the page under it (G15.4 scroll-restoration regression, found
+           by the e2e suite). Purely visual, purely brief. */
+        pointer-events: none;
+      }
+      #splash[data-hiding='true'] {
+        opacity: 0;
+      }
+      #splash img {
+        width: min(72vmin, 420px);
+        height: auto;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        #splash {
+          transition: none;
+        }
+      }
+    </style>
   </head>
   <body>
     <div id="root"></div>
+    <div id="splash" aria-hidden="true">
+      <img src="/brand/kirana-full-512.png" alt="" />
+    </div>
+    <script>
+      // Safety net: if the bundle never mounts (JS error), the splash still
+      // clears. main.tsx removes it sooner on the happy path.
+      setTimeout(function () {
+        var s = document.getElementById('splash');
+        if (s === null) return;
+        s.setAttribute('data-hiding', 'true');
+        setTimeout(function () {
+          s.remove();
+        }, 250);
+      }, 4000);
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
